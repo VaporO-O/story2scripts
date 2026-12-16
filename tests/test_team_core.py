@@ -77,7 +77,8 @@ def test_demo_team_runs_full_collaboration():
     )
     result = outcome.result
 
-    assert result.status in {"completed", "budget_exhausted"}
+    assert result.status == "unmet"
+    assert result.final_summary["fail_count"] > 0
     # 三个专职都参与过，且主管的派单在轨迹里可追溯
     assert set(result.role_summaries) == {ROLE_REVIEWER, ROLE_CONTINUITY, ROLE_ADAPTER}
     assert {step.role for step in result.trace} == {
@@ -246,9 +247,9 @@ def test_ai_supervisor_dispatch_sequence(monkeypatch: pytest.MonkeyPatch):
     )
     result = team.run(sample_screenplay(), goal="协作目标").result
 
-    assert result.status == "completed"
+    assert result.status == "unmet"
     assert dispatched_roles(result) == [ROLE_REVIEWER, ROLE_CONTINUITY]
-    assert result.message == "已确认质量与一致性"  # 来自主管的 finish 指令
+    assert result.trace[-1].observation["summary"] == "已确认质量与一致性"
     assert result.llm_calls == 3  # 三次主管决策
     # 主管提示词里带黑板状态与角色名册
     assert "黑板状态" in supervisor_prompts[0]
@@ -291,7 +292,7 @@ def test_ai_supervisor_resolves_ordinal_scene_ids(monkeypatch: pytest.MonkeyPatc
 
     dispatch = next(step for step in result.trace if step.action is not None)
     assert dispatch.action.params["scene_ids"] == ["scene-1", "scene-2", "scene-3"]
-    assert result.status == "completed"
+    assert result.status == "unmet"
 
 
 def test_ai_supervisor_self_corrects_unknown_scene_id(monkeypatch: pytest.MonkeyPatch):
@@ -325,7 +326,7 @@ def test_ai_supervisor_self_corrects_unknown_scene_id(monkeypatch: pytest.Monkey
 
     assert any("未知场景" in step.error for step in result.trace)
     assert dispatched_roles(result) == [ROLE_REVIEWER]
-    assert result.status == "completed"
+    assert result.status == "unmet"
 
 
 def test_ai_supervisor_self_corrects_invalid_role(monkeypatch: pytest.MonkeyPatch):
@@ -358,7 +359,7 @@ def test_ai_supervisor_self_corrects_invalid_role(monkeypatch: pytest.MonkeyPatc
     # 非法角色不抛异常，而是作为错误留在轨迹里，主管下一轮自我修正
     assert any("不支持的角色" in step.error for step in result.trace)
     assert ROLE_REVIEWER in dispatched_roles(result)
-    assert result.status == "completed"
+    assert result.status == "unmet"  # 一致性尚未检查
 
 
 def test_ai_supervisor_circuit_breaks_after_repeated_errors(monkeypatch: pytest.MonkeyPatch):
@@ -403,7 +404,7 @@ def test_ai_supervisor_tolerates_non_json(monkeypatch: pytest.MonkeyPatch):
     ).run(sample_screenplay()).result
 
     assert any(step.error for step in result.trace)
-    assert result.status == "completed"
+    assert result.status == "unmet"
 
 
 def test_ai_adapter_llm_calls_are_aggregated(monkeypatch: pytest.MonkeyPatch):

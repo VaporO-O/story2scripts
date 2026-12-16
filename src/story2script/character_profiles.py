@@ -83,6 +83,13 @@ _INTRO_VERBS = "叫|名叫|自称|人称"
 _PERSON_OBJECT_VERBS = "查|调查|找|寻找|杀|抓|抓住|举报|对付|陷害|怀疑|跟踪|捅|救|派"
 INTRO_PATTERN_TMPL = rf"(?:{_INTRO_VERBS}|{_PERSON_OBJECT_VERBS}){{name}}"
 
+# Action-only chapters lack speaker tags. Require two name-shaped participants
+# and a concrete handoff, with a clear boundary after the recipient.
+HANDOFF_PATTERN = re.compile(
+    r"(?:^|[。！？!?；;，,\n])\s*([一-鿿]{2,3})(?:把|将)[一-鿿]{1,18}?"
+    r"(?:交还给|转交给|交给|递给|归还给|还给|告诉|告知)了?([一-鿿]{2,3})(?=[。！？!?；;，,\n]|$)"
+)
+
 RELATION_PATTERN = re.compile(
     rf"(?P<name>[一-鿿]{{2,4}})是"
     rf"(?P<other>[一-鿿]{{2,4}})的(?P<relation>{'|'.join(RELATION_TERMS)})"
@@ -207,6 +214,13 @@ def _detect_character_names(text: str) -> dict[str, int]:
             # 高频三字姓名（如“齐振兴”）即便缺少显式动词证据也予以保留；
             # 常见双字干扰词（“能力 / 关系”等）已被黑名单与长度限制排除。
             names[token] = count
+    for match in HANDOFF_PATTERN.finditer(text):
+        sender, receiver = match.groups()
+        if sender == receiver or not all(_passes_name_gate(n) for n in (sender, receiver)):
+            continue
+        for name in (sender, receiver):
+            if counts[name] >= 2:
+                names[name] = counts[name]
     return names
 
 

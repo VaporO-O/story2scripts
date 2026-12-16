@@ -16,6 +16,9 @@ from ..scene_rewrite import OPERATION_MESSAGES
 from ..scene_rewrite import rewrite_scene as perform_scene_rewrite
 from ..screenplay import Screenplay
 from .models import AgentAction
+from .planner import Planner
+from .plot import inspect_plot, simulate_change
+from .verification import EditGoal, invalidate_changed, merge_reviews
 
 FINISH_TOOL = "finish"
 _ELEMENT_PREVIEW_COUNT = 3
@@ -32,6 +35,8 @@ class AgentContext:
     report: ReviewReport | None = None
     initial_summary: dict = field(default_factory=dict)
     knowledge: StoryKnowledgeBase | None = None
+    edit_goal: EditGoal | None = None
+    planner: Planner | None = None
 
 
 @dataclass(frozen=True)
@@ -65,8 +70,8 @@ def _tool_review(ctx: AgentContext, scene_ids: list[str] | None = None) -> dict:
         threshold=ctx.threshold,
         scene_ids=scene_ids or None,
     )
-    ctx.report = report
-    return {"summary": report.summary, "failing": _failing_entries(report)}
+    ctx.report = merge_reviews(ctx.screenplay, ctx.report, report)
+    return {"summary": ctx.report.summary, "failing": _failing_entries(ctx.report)}
 
 
 def _tool_list_failing(ctx: AgentContext) -> dict:
@@ -111,6 +116,21 @@ def _tool_rewrite(
     if operation not in OPERATION_MESSAGES:
         supported = "、".join(OPERATION_MESSAGES)
         return {"error": f"不支持的重写操作：{operation}。可选：{supported}"}
+    if ctx.edit_goal:
+        verifier = ctx.edit_goal.verifier
+        if not verifier.allowed(scene_id):
+            return {"error": "重写操作超出用户指定的场景范围。"}
+        before = verifier.check(ctx.screenplay, ctx.report)
+        if before.pending_scene_ids:
+            return {"error": "请先复评上次修改的场景。"}
+        if verifier.targets:
+            objective = next((o for o in before.missing_objectives
+                              if (o.scene_id, o.operation) == (scene_id, operation)), None)
+            if not objective:
+                return {"error": "操作不匹配未完成的目标，请核对场景和操作。"}
+            character_id = objective.character_id or character_id
+            tone = objective.tone or tone
+        feedback = f"{ctx.edit_goal.text}。{feedback}"
     updated, message = perform_scene_rewrite(
         ctx.screenplay,
         scene_id,
@@ -121,6 +141,21 @@ def _tool_rewrite(
         client=ctx.client,
         feedback=feedback,
     )
+    if ctx.edit_goal:
+        after = verifier.check(updated, ctx.report)
+        if any(s != old for old, s in zip(ctx.screenplay.scenes, updated.scenes) if old.id != scene_id):
+            return {"error": "局部改写影响了其他场景，已保留原稿。"}
+        if updated == ctx.screenplay:
+            return {"error": "改写未产生变化。"}
+        new_violations = set(after.violations) - set(before.violations)
+        if new_violations:
+            return {"error": sorted(new_violations)[0]}
+        if verifier.targets and (
+            objective in after.missing_objectives
+            or any(o not in before.missing_objectives for o in after.missing_objectives)
+        ):
+            return {"error": "候选未满足指定字段或破坏已完成目标，已保留原稿。"}
+    ctx.report = invalidate_changed(ctx.screenplay, updated, ctx.report)
     ctx.screenplay = updated
     return {
         "scene_id": scene_id,
@@ -135,15 +170,46 @@ def _tool_compare(ctx: AgentContext) -> dict:
     return {"initial": ctx.initial_summary, "current": current}
 
 
-def _tool_search_story(ctx: AgentContext, query: str, top_k: int | None = None) -> dict:
+def _tool_search_story(
+    ctx: AgentContext, query: str, scene_id: str = "", top_k: int | None = None
+) -> dict:
     if ctx.knowledge is None:
         return {"error": "本次运行没有提供小说前文知识库。"}
-    hits = ctx.knowledge.search(query, top_k=top_k)
-    return {"retriever": ctx.knowledge.retriever_kind, "hits": hits}
+    targets = ctx.edit_goal.targets if ctx.edit_goal else ()
+    if not scene_id and len(targets) == 1:
+        scene_id = targets[0]
+    if not scene_id or (targets and scene_id not in targets):
+        return {"error": "前文检索需要有效的目标场景 scene_id。"}
+    scene = next((s for s in ctx.screenplay.scenes if s.id == scene_id), None)
+    titles = ctx.screenplay.source.chapter_titles
+    if scene is None or titles.count(scene.source_chapter) != 1:
+        return {"error": "无法唯一确定场景的来源章节，已拒绝前文检索。"}
+    if ctx.knowledge.chapter_titles != tuple(titles):
+        return {"error": "知识库章节与剧本不匹配，已拒绝前文检索。"}
+    cutoff = titles.index(scene.source_chapter) + 1
+    hits = ctx.knowledge.search(query, top_k=top_k, before_chapter=cutoff)
+    return {
+        "retriever": ctx.knowledge.retriever_kind,
+        "scene_id": scene_id,
+        "before_chapter": cutoff,
+        "hits": hits,
+    }
 
 
 def build_toolbox(ctx: AgentContext) -> "AgentToolbox":
     tools = [
+        AgentTool(
+            name="inspect_plot",
+            description="从场景动作自动抽取事件和原文证据，只读推演指定场景的后续依赖和连续性风险。",
+            params_schema={"scene_id": "可选，场景 ID"},
+            handler=lambda ctx, scene_id="": inspect_plot(ctx.screenplay, scene_id).model_dump(),
+        ),
+        AgentTool(
+            name="simulate_plot_change",
+            description="模拟场末变更，返回新增的剧情矛盾。无事件记录时自动抽取，不修改剧本。",
+            params_schema={"change": "含 change_id、instruction、character_id、effective_scene_id、operation（如 exit）的对象"},
+            handler=lambda ctx, change: simulate_change(ctx.screenplay, change),
+        ),
         AgentTool(
             name="review_screenplay",
             description="机审全部或指定场景，按四项标准打分并更新审校报告。",
@@ -197,10 +263,13 @@ def build_toolbox(ctx: AgentContext) -> "AgentToolbox":
             AgentTool(
                 name="search_story_context",
                 description=(
-                    "在小说前文知识库中语义检索相关片段/人物/地点/时间线，"
-                    "用于重写前确认剧情连续性与人物设定。"
+                    "只检索目标场景来源章节之前的片段和时间线。"
                 ),
-                params_schema={"query": "必填，检索问题或关键词", "top_k": "可选，返回条数"},
+                params_schema={
+                    "scene_id": "必填，目标场景 ID",
+                    "query": "必填，检索内容",
+                    "top_k": "可选，返回条数",
+                },
                 handler=_tool_search_story,
             ),
         )

@@ -127,6 +127,9 @@ def test_workbench_exposes_agent_panel() -> None:
 
     assert "改编 Agent" in html
     assert 'id="agentGoalInput"' in html
+    for field in ("agentStrategy", "previewAgentRoute", "budgetCalls", "budgetTime",
+                  "budgetTokens", "budgetPrice", "budgetCost"):
+        assert f'id="{field}"' in html
     assert 'id="agentModeInput"' in html
     assert 'id="agentThresholdInput"' in html
     assert 'id="agentMaxStepsInput"' in html
@@ -142,6 +145,9 @@ def test_workbench_runs_agent_via_job_api() -> None:
     script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
 
     assert 'fetch("/api/agent/runs"' in script
+    assert 'fetch("/api/agent/route"' in script
+    assert script.count("budget: taskBudget()") == 2
+    assert "usage.estimated_calls" in script and "plot.affected_scene_ids" in script
     assert "fetch(`/api/agent/runs/${jobId}`)" in script
     assert "async function waitForAgentRun(" in script
     assert "function setAgentProgress(" in script
@@ -225,6 +231,9 @@ def test_workbench_renders_role_tagged_team_trace() -> None:
 
     # 协作时间线复用单体 Agent 的步骤渲染，靠 container 参数与 role 标签区分
     assert "function renderAgentTrace(trace, container = agentTrace)" in script
+    assert "renderPlanningSummary(agentSummary, result)" in script
+    assert "renderPlanningSummary(teamSummary, result)" in script
+    assert "verdict.missing_objectives" in script
     assert "renderAgentTrace(data.result.trace, teamTrace)" in script
     assert "agent-step-role" in script
     assert "function renderTeamFindings(" in script

@@ -60,8 +60,9 @@ def test_score_sets_handles_matches_and_empty_sets() -> None:
 def test_prompt_catalog_has_stable_source_fingerprints() -> None:
     versions = current_prompt_versions()
 
-    assert len(versions) == 8
+    assert len(versions) == 9
     assert set(versions) >= {
+        "plot.extract_events",
         "conversion.chapter_chunk",
         "agent.planner",
         "agent.team_supervisor",
@@ -108,7 +109,8 @@ def test_runner_compares_all_variants_and_scores_probes(tmp_path: Path) -> None:
     assert report.summary["variants"]["single_agent"]["tool_legal_rate"] == 1.0
     assert "single_vs_multi" in report.summary
     assert report.report_version == "2"
-    assert len(report.prompt_versions) == 8
+    assert report.prompt_versions == current_prompt_versions()
+    assert "plot.extract_events" in report.prompt_versions
 
     review_path, responses_path, key_path = write_blind_review_files(
         report, tmp_path / "reports", "pairwise", seed=7
@@ -123,6 +125,31 @@ def test_runner_compares_all_variants_and_scores_probes(tmp_path: Path) -> None:
     summary = score_blind_reviews(responses, answer_key)
     winner = answer_key["pairs"][0]["candidate_a"]
     assert summary["wins"][winner] == 1
+
+
+@pytest.mark.parametrize("variant,runner", [
+    ("single_agent", eval_runner.AdaptationAgent), ("multi_agent", eval_runner.AdaptationTeam)
+])
+def test_evaluation_verifies_the_script_instead_of_trusting_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, variant, runner
+) -> None:
+    original = runner.run
+
+    def misleading_run(self, script, **kwargs):
+        out = original(self, script, **kwargs)
+        out.result.status = "completed"
+        out.result.final_summary = {"avg_score": 10, "pass_count": 1, "fail_count": 0}
+        return out
+
+    monkeypatch.setattr(runner, "run", misleading_run)
+    report = evaluate_datasets(
+        [_single_case_dataset(tmp_path)], variants=(variant,), threshold=10, max_rounds=2, max_steps=1
+    )
+    row = report.cases[0].variants[variant]
+    assert row.status == "completed"
+    assert not row.goal_achieved
+    assert row.pass_count + row.fail_count == len(row.screenplay.scenes)
+    assert row.fail_count > 0
 
 
 def test_repeated_runs_report_statistics_and_optional_cost(tmp_path: Path) -> None:

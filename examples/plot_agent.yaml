@@ -1,0 +1,249 @@
+schema_version: '1.0'
+title: 寄存柜
+genre: 剧情
+adaptation_type: 影视剧
+logline: 林夏把钥匙交给沈舟，又在列车开动前收回它。
+source:
+  chapter_count: 3
+  chapter_titles:
+  - 第一章 开始
+  - 第二章 转折
+  - 第三章 结局
+global_state:
+  characters:
+  - id: character-1
+    name: 林夏
+    first_appearance: 第一章 开始
+    appearance_chapters:
+    - 第一章 开始
+    - 第二章 转折
+    - 第三章 结局
+    goal: 取回底片
+    arc: 从回避到承担责任
+    consistency_note: 人物行动需符合钥匙归属。
+  - id: character-2
+    name: 沈舟
+    first_appearance: 第一章 开始
+    appearance_chapters:
+    - 第一章 开始
+    - 第二章 转折
+    goal: 留下证据
+    arc: 从犹豫到信任林夏
+    consistency_note: 人物行动需符合钥匙归属。
+  timeline:
+  - id: event-1
+    order: 1
+    chapter: 第一章 开始
+    summary: 林夏将寄存柜钥匙交给沈舟。
+  - id: event-2
+    order: 2
+    chapter: 第二章 转折
+    summary: 沈舟把钥匙交还给林夏。
+  - id: event-3
+    order: 3
+    chapter: 第三章 结局
+    summary: 林夏用钥匙打开寄存柜，取出底片。
+characters:
+- id: character-1
+  name: 林夏
+  description: 准备离开小镇的摄影师
+  motivation: 取回底片
+  arc: 从回避到承担责任
+- id: character-2
+  name: 沈舟
+  description: 车站值班员
+  motivation: 留下证据
+  arc: 从犹豫到信任林夏
+scenes:
+- id: scene-1
+  heading: INT. 候车厅 - DAY
+  int_ext: INT.
+  time_of_day: DAY
+  location: 候车厅
+  source_chapter: 第一章 开始
+  summary: 林夏将寄存柜钥匙交给沈舟。
+  goal: 托沈舟保管底片
+  conflict: 列车即将发车
+  beat: 林夏将寄存柜钥匙交给沈舟。
+  subtext: 谁愿意为底片负责？
+  characters:
+  - character-1
+  - character-2
+  characters_present:
+  - character-1
+  - character-2
+  props:
+  - 钥匙
+  dramatization_decisions:
+  - source_text: 林夏将寄存柜钥匙交给沈舟。
+    target: action
+    rendering: 林夏将寄存柜钥匙交给沈舟。
+    reason: 用钥匙的去向交代人物选择。
+  elements:
+  - type: action
+    text: 林夏将寄存柜钥匙交给沈舟。
+  camera_hints:
+  - 镜头提示：建立空间关系后切入人物近景。
+- id: scene-2
+  heading: INT. 候车厅 - DAY
+  int_ext: INT.
+  time_of_day: DAY
+  location: 候车厅
+  source_chapter: 第二章 转折
+  summary: 沈舟把钥匙交还给林夏。
+  goal: 说服林夏亲自面对过去
+  conflict: 林夏不肯回头
+  beat: 沈舟把钥匙交还给林夏。
+  subtext: 谁愿意为底片负责？
+  characters:
+  - character-1
+  - character-2
+  characters_present:
+  - character-1
+  - character-2
+  props:
+  - 钥匙
+  dramatization_decisions:
+  - source_text: 沈舟把钥匙交还给林夏。
+    target: action
+    rendering: 沈舟把钥匙交还给林夏。
+    reason: 用钥匙的去向交代人物选择。
+  elements:
+  - type: action
+    text: 沈舟把钥匙交还给林夏。
+  camera_hints:
+  - 镜头提示：建立空间关系后切入人物近景。
+- id: scene-3
+  heading: INT. 候车厅 - DAY
+  int_ext: INT.
+  time_of_day: DAY
+  location: 候车厅
+  source_chapter: 第三章 结局
+  summary: 林夏用钥匙打开寄存柜，取出底片。
+  goal: 找回证据
+  conflict: 列车响起最后一声汽笛
+  beat: 林夏用钥匙打开寄存柜，取出底片。
+  subtext: 谁愿意为底片负责？
+  characters:
+  - character-1
+  characters_present:
+  - character-1
+  props:
+  - 钥匙
+  dramatization_decisions:
+  - source_text: 林夏用钥匙打开寄存柜，取出底片。
+    target: action
+    rendering: 林夏用钥匙打开寄存柜，取出底片。
+    reason: 用钥匙的去向交代人物选择。
+  elements:
+  - type: action
+    text: 林夏用钥匙打开寄存柜，取出底片。
+  camera_hints:
+  - 镜头提示：建立空间关系后切入人物近景。
+plot_state:
+  revision_id: demo-1
+  logic:
+    entities:
+    - id: character-1
+      kind: character
+      name: 林夏
+    - id: character-2
+      kind: character
+      name: 沈舟
+    - id: hall
+      kind: location
+      name: 候车厅
+    - id: key
+      kind: item
+      name: 钥匙
+    initial_facts:
+    - fact:
+        subject: character-1
+        predicate: alive
+        value: 'true'
+      assumption: true
+      explanation: 作者指定的开场条件
+    - fact:
+        subject: character-1
+        predicate: available
+        value: 'true'
+      assumption: true
+      explanation: 作者指定的开场条件
+    - fact:
+        subject: character-1
+        predicate: at
+        value: hall
+      assumption: true
+      explanation: 作者指定的开场条件
+    - fact:
+        subject: character-2
+        predicate: alive
+        value: 'true'
+      assumption: true
+      explanation: 作者指定的开场条件
+    - fact:
+        subject: character-2
+        predicate: available
+        value: 'true'
+      assumption: true
+      explanation: 作者指定的开场条件
+    - fact:
+        subject: character-2
+        predicate: at
+        value: hall
+      assumption: true
+      explanation: 作者指定的开场条件
+    - fact:
+        subject: key
+        predicate: owner
+        value: character-1
+      assumption: true
+      explanation: 作者指定的开场条件
+    scenes:
+    - scene_id: scene-1
+      events:
+      - actor: character-1
+        target: character-2
+        item: key
+        id: handover-1
+        kind: transfer
+        evidence:
+        - scene_id: scene-1
+          element_index: 0
+          quote: 林夏将寄存柜钥匙交给沈舟。
+      coverage:
+      - element_index: 0
+        event_ids:
+        - handover-1
+        explanation: 钥匙归属或使用
+    - scene_id: scene-2
+      events:
+      - actor: character-2
+        target: character-1
+        item: key
+        id: handover-2
+        kind: transfer
+        evidence:
+        - scene_id: scene-2
+          element_index: 0
+          quote: 沈舟把钥匙交还给林夏。
+      coverage:
+      - element_index: 0
+        event_ids:
+        - handover-2
+        explanation: 钥匙归属或使用
+    - scene_id: scene-3
+      events:
+      - actor: character-1
+        item: key
+        id: open
+        kind: use_item
+        evidence:
+        - scene_id: scene-3
+          element_index: 0
+          quote: 林夏用钥匙打开寄存柜，取出底片。
+      coverage:
+      - element_index: 0
+        event_ids:
+        - open
+        explanation: 钥匙归属或使用

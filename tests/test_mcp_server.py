@@ -39,6 +39,7 @@ from story2script.yaml_export import screenplay_to_yaml
 NOVEL = "第一章 开始\n林夏说：“出发吧。”\n第二章 转折\n雨落下来。\n第三章 结局\n太阳升起。"
 
 EXPECTED_TOOLS = {
+    "analyze_plot",
     "get_example_novel",
     "import_novel_file",
     "preview_chapters",
@@ -446,6 +447,18 @@ def test_workspace_update_rejects_unknown_screenplay():
 
 
 @pytest.mark.anyio
+async def test_mcp_inspect_keeps_existing_review():
+    from story2script.mcp_server import analyze_plot
+    screenplay_id = (await convert_demo())["screenplay_id"]
+    await run_adaptation_agent(screenplay_id, threshold=0.1)
+    before = workspace.get_screenplay(screenplay_id).report
+    result = await run_adaptation_agent(screenplay_id, goal="分析第一场剧情影响", strategy="auto")
+    assert result["routing"]["selected"] == "inspect" and not result["usage"]["calls"]
+    assert result["plot"] == analyze_plot(screenplay_id, "scene-1")
+    assert before and workspace.get_screenplay(screenplay_id).report == before
+
+
+@pytest.mark.anyio
 async def test_run_adaptation_agent_demo_updates_store():
     summary = await convert_demo()
     screenplay_id = summary["screenplay_id"]
@@ -461,7 +474,10 @@ async def test_run_adaptation_agent_demo_updates_store():
     )
 
     assert result["screenplay_id"] == screenplay_id
-    assert result["status"] in {"completed", "budget_exhausted"}
+    assert result["status"] == "unmet"
+    assert result["plans"][0]["tasks"][-1]["tool"] == "verify"
+    assert result["verification"]["passed"] is False
+    assert result["final_summary"]["fail_count"] > 0
     assert result["goal"] == "全场景达标"
     assert result["trace"]
     assert result["final_summary"]["avg_score"] >= result["initial_summary"]["avg_score"]

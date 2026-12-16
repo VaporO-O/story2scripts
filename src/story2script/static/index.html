@@ -131,7 +131,7 @@
           </div>
 
           <div id="scriptPreview" class="script-preview hidden"></div>
-          <textarea id="yamlOutput" class="hidden" spellcheck="false"></textarea>
+          <textarea id="yamlOutput" class="hidden" spellcheck="false" placeholder="粘贴剧本 YAML，然后点击校验"></textarea>
 
           <div class="scene-chat">
             <div class="scene-chat-bar">
@@ -261,12 +261,20 @@
           <div>
             <h2>改编 Agent</h2>
           </div>
-          <p>给定目标后，代理自主决定“审校 → 挑场景 → 重写 → 复评”，全程保留决策轨迹。</p>
+          <p>自动路由按目标选择剧情分析、规则规划、单 Agent 或团队协作。可先预览策略，预览不调用模型。</p>
         </div>
 
         <div class="agent-controls">
           <label class="agent-goal">
             目标<input id="agentGoalInput" placeholder="例如：让全部场景通过机审" />
+          </label>
+          <label>执行策略
+            <select id="agentStrategy">
+              <option value="auto">自动路由</option>
+              <option value="inspect">只读剧情分析</option>
+              <option value="single">单 Agent</option>
+              <option value="team">团队协作</option>
+            </select>
           </label>
           <label>
             模式
@@ -283,10 +291,46 @@
           </label>
           <div class="button-row">
             <button id="listAgentSessionsButton" class="ghost-button">历史会话</button>
+            <button id="previewAgentRoute" class="ghost-button">预览路由</button>
             <button id="runAgentButton" class="primary-button">启动 Agent</button>
           </div>
         </div>
 
+        <details class="agent-plan">
+          <summary>单次预算 · 同时适用于下方团队面板</summary>
+          <p>留空表示不限制。模型请求包含向量检索，缓存命中免费。用单一最高单价估算费用，实际账单以服务商为准。</p>
+          <div class="agent-controls">
+            <label>最多请求数<input id="budgetCalls" type="number" min="0" step="1" placeholder="不限" /></label>
+            <label>总 Token 上限<input id="budgetTokens" type="number" min="0" step="1" placeholder="不限" /></label>
+            <label>时限（秒）<input id="budgetTime" type="number" min="0.01" step="any" placeholder="不限" /></label>
+            <label>每百万 Token 单价<input id="budgetPrice" type="number" min="0.000001" step="any" placeholder="选填" /></label>
+            <label>金额上限<input id="budgetCost" type="number" min="0" step="any" placeholder="需填写单价" /></label>
+          </div>
+        </details>
+        <div class="agent-plan">
+          <label class="review-toggle">
+            <input id="plotHybrid" type="checkbox" />
+            用大模型补抽跨句指代和复杂动作
+          </label>
+          <p>开启后会向已配置的模型发送待核对动作、相关人物和最多 10 段前文。适用于抽取、模拟及两个 Agent 面板，即使改写模式为本地也可能计费。每次操作受上方预算限制。</p>
+        </div>
+        <details id="plotSimulation" class="agent-plan hidden">
+          <summary>剧情推演 · 自动抽取事件与模拟变化</summary>
+          <p>优先使用已有事件记录。没有记录时先用本地规则识别动作，保留原稿。</p>
+          <button id="extractPlot" type="button" class="ghost-button">抽取事件并检查因果</button>
+          <div id="extractionResult" aria-live="polite"></div>
+          <div class="agent-controls">
+            <label>生效场景<select id="plotScene"></select></label>
+            <label>人物<select id="plotCharacter"></select></label>
+            <label>变化<select id="plotOperation">
+              <option value="exit">离场</option>
+              <option value="return">回归</option>
+            </select></label>
+            <button id="simulatePlot" type="button" class="ghost-button">模拟变化</button>
+          </div>
+          <div id="plotResult" aria-live="polite"></div>
+        </details>
+        <p id="routePreview" class="agent-summary-message" aria-live="polite"></p>
         <div id="agentProgress" class="conversion-progress hidden" aria-live="polite">
           <div class="progress-meta">
             <span id="agentProgressStage">等待执行</span>

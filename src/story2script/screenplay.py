@@ -4,6 +4,8 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .plot_state import PlotContinuity
+
 
 AdaptationType = Literal["短剧", "影视剧", "舞台剧", "广播剧", "分镜脚本"]
 SUPPORTED_ADAPTATION_TYPES: tuple[AdaptationType, ...] = (
@@ -139,6 +141,8 @@ class Scene(StrictModel):
     )
     elements: list[SceneElement] = Field(min_length=1)
     camera_hints: list[str] = Field(default_factory=list)
+    timeline_mode: Literal["present", "flashback", "recording", "dream"] = "present"
+    event_time_scene_id: str = ""
 
     @model_validator(mode="after")
     def slug_line_matches_production_fields(self) -> Self:
@@ -163,6 +167,7 @@ class Screenplay(StrictModel):
     global_state: GlobalStoryState
     characters: list[Character]
     scenes: list[Scene] = Field(min_length=1)
+    plot_state: PlotContinuity | None = None
 
     @model_validator(mode="after")
     def references_are_valid(self) -> Self:
@@ -176,6 +181,16 @@ class Screenplay(StrictModel):
 
         known_characters = set(character_ids)
         known_chapters = set(self.source.chapter_titles)
+        for scene in self.scenes:
+            if scene.event_time_scene_id and scene.event_time_scene_id not in scene_ids:
+                raise ValueError(f"{scene.id} 的事件时间引用了不存在的场景")
+        if self.plot_state:
+            for change in self.plot_state.changes:
+                if change.character_id not in known_characters or change.effective_scene_id not in scene_ids:
+                    raise ValueError("剧情变更引用了不存在的人物或场景")
+            for fact in self.plot_state.facts:
+                if fact.valid_from_scene_id not in scene_ids:
+                    raise ValueError("剧情事实引用了不存在的场景")
 
         global_character_ids = {character.id for character in self.global_state.characters}
         unknown_global_characters = global_character_ids - known_characters

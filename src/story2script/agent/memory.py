@@ -103,7 +103,7 @@ class AgentSessionStore:
             "status": result.status,
             "mode": result.mode,
             "final_summary": result.final_summary,
-            "result": result.model_dump(mode="json"),
+            "result": {**result.model_dump(mode="json"), "session_id": session_id},
             "yaml_text": screenplay_to_yaml(screenplay),
             "report": report.model_dump(mode="json") if report is not None else None,
         }
@@ -148,7 +148,7 @@ class AgentSessionStore:
             "status": result.status,
             "mode": result.mode,
             "final_summary": result.final_summary,
-            "result": result.model_dump(mode="json"),
+            "result": {**result.model_dump(mode="json"), "session_id": session_id},
             "yaml_text": screenplay_to_yaml(screenplay),
             "report": report.model_dump(mode="json") if report is not None else None,
         }

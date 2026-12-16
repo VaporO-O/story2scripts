@@ -19,13 +19,14 @@ from dataclasses import dataclass, field
 from ..continuity import ContinuityFinding
 from ..llm_client import LLMClient, loads_json_object
 from ..metrics import metrics
+from ..runtime_budget import BudgetExceeded, check_budget
 from ..prompt_catalog import TEAM_SUPERVISOR_PROMPT
 from ..scene_review import ReviewReport, _review_threshold
 from ..screenplay import Screenplay
 from ..security import DATA_FENCE_NOTICE, redact_secrets
 from .blackboard import Blackboard, SpecialistTask
 from .memory import AgentSessionStore
-from .models import AgentAction, AgentStep, TeamRunResult
+from .models import AgentAction, AgentStep, PlanRevision, PlanTask, TeamRunResult
 from .specialists import (
     ROLE_ADAPTER,
     ROLE_CONTINUITY,
@@ -106,8 +107,9 @@ class AdaptationTeam:
             if max_steps_per_agent is None
             else max(1, int(max_steps_per_agent))
         )
-        self._llm = LLMClient(client=client, usage_label="AI adaptation team")
+        self._llm = LLMClient(client=client, usage_label="AI adaptation team") if mode == "ai" else None
         self._llm_calls = 0
+        self.trace: list[AgentStep] = []
 
     # ------------------------------------------------------------------ 主流程
 
@@ -135,13 +137,23 @@ class AdaptationTeam:
         # 响应缓存、重放同一个坏决策，自我修正也就失效了。
         supervisor_history: list[str] = []
 
-        trace: list[AgentStep] = []
+        plans = [PlanRevision(
+            version=1, after_step=0, reason="全剧审校与一致性检查，按需改写并验收", role=SUPERVISOR,
+            tasks=[
+                PlanTask(id="t1", tool="review_screenplay"),
+                PlanTask(id="t2", tool="check_continuity", depends_on=["t1"]),
+                PlanTask(id="t3", tool="verify", depends_on=["t2"]),
+            ],
+        )]
+        self.trace = []
+        trace = self.trace
         status = "budget_exhausted"
         message = f"已达协作轮次上限 {self.max_rounds}。"
         consecutive_errors = 0
         rounds_used = 0
 
         for round_no in range(1, self.max_rounds + 1):
+            check_budget()
             started = time.perf_counter()
             thought, dispatch, decide_error = self._decide(
                 blackboard, goal, demo_state, supervisor_history
@@ -174,8 +186,8 @@ class AdaptationTeam:
                         role=SUPERVISOR,
                     )
                 )
-                status = "completed"
-                message = summary or "主管认为协作目标已达成。"
+                status = "unmet"
+                message = "已停止，最新剧本尚未通过全剧评分、指定改写和一致性验收。"
                 if progress_cb is not None:
                     progress_cb(round_no, self.max_rounds, f"第 {round_no} 轮：结束协作")
                 break
@@ -214,6 +226,8 @@ class AdaptationTeam:
             )
             try:
                 report = specialists[dispatch.role].run(blackboard, dispatch)
+            except BudgetExceeded:
+                raise
             except Exception as exc:
                 error = (
                     f"{label} Agent 执行失败："
@@ -232,6 +246,12 @@ class AdaptationTeam:
                 continue
 
             consecutive_errors = 0
+            for plan in report.plans:
+                plans.append(plan.model_copy(update={
+                    "version": len(plans)+1,
+                    "after_step": len(trace)+plan.after_step,
+                    "role": dispatch.role,
+                }))
             trace.extend(report.steps)
             blackboard.post(dispatch.role, SUPERVISOR, report.summary, kind="report")
             self._llm_calls += report.llm_calls
@@ -242,8 +262,26 @@ class AdaptationTeam:
                 message = "质量与一致性均已达标。"
                 break
 
+        # Even a supervisor that requests only one scene must not publish a
+        # partial average as the final score for the whole script.
+        pending = blackboard.review_summary().get("pending_scene_ids", [])
+        if pending and status != "failed":
+            final_review = specialists[ROLE_REVIEWER].run(
+                blackboard, SpecialistTask(ROLE_REVIEWER, "补齐未评分场景。", pending)
+            )
+            trace.extend(final_review.steps)
+            if self._goal_achieved(blackboard):
+                status = "completed"
+                message = "最终复评与一致性检查均已通过。"
+
         snapshot = blackboard.snapshot()
+        verification = blackboard.verify()
+        if status == "unmet" and verification.violations:
+            message = verification.violations[0]
         result = TeamRunResult(
+            parsed_goal=blackboard.edit_goal.verifier.spec,
+            plans=plans,
+            verification=verification,
             status=status,
             goal=goal,
             mode=self.mode,
@@ -308,18 +346,25 @@ class AdaptationTeam:
             return "先让审校 Agent 摸清当前质量。", SpecialistTask(
                 role=ROLE_REVIEWER, instruction="对全部场景执行机审打分。"
             )
-        if not digest["continuity_checked"]:
-            return "再让一致性 Agent 检查跨章矛盾。", SpecialistTask(
-                role=ROLE_CONTINUITY, instruction="比对剧本与全局状态表，检查跨章一致性。"
+        missing = blackboard.verify().missing_objectives
+        if state.adapter_attempts == 1 and missing and not blackboard.edit_goal.verifier.spec.unresolved:
+            return "继续执行未通过验收的改写，保留已完成目标。", SpecialistTask(
+                ROLE_ADAPTER, blackboard.goal, list(dict.fromkeys(o.scene_id for o in missing))
             )
         if state.pending_review:
             return "改编刚修改过剧本，复评确认改进。", SpecialistTask(
                 role=ROLE_REVIEWER, instruction="复评被改动的场景。"
             )
+        if not digest["continuity_checked"]:
+            return "再让一致性 Agent 检查跨章矛盾。", SpecialistTask(
+                role=ROLE_CONTINUITY, instruction="比对剧本与全局状态表，检查跨章一致性。"
+            )
 
         failing = blackboard.failing_scene_ids()
         high = blackboard.high_severity_findings()
-        if (failing or high) and state.adapter_attempts < 1:
+        if blackboard.edit_goal.verifier.spec.unresolved:
+            return "目标需要澄清。", SpecialistTask(role=FINISH_ROLE)
+        if (failing or high or digest["edit_pending"]) and state.adapter_attempts < 1:
             detail = ""
             if high:
                 detail = f"，并注意 {len(high)} 个严重一致性问题"
@@ -327,12 +372,14 @@ class AdaptationTeam:
                 f"存在 {len(failing)} 个不达标场景{detail}，派改编 Agent 修复。",
                 SpecialistTask(
                     role=ROLE_ADAPTER,
-                    instruction="把不达标场景改写到通过机审，同时保持跨章一致性。",
-                    scene_ids=failing,
+                    instruction=blackboard.goal or "让全部场景通过审校。",
+                    scene_ids=list(blackboard.edit_goal.targets) or failing,
                 ),
             )
 
-        if failing or high:
+        if digest["edit_pending"]:
+            summary = "没有完成指定场景的改写。"
+        elif failing or high:
             summary = (
                 f"改编后仍有 {len(failing)} 个场景未达标、{len(high)} 个严重一致性问题，"
                 "已无进一步自动改进空间。"
@@ -347,6 +394,7 @@ class AdaptationTeam:
         self, blackboard: Blackboard, goal: str, history: list[str]
     ) -> tuple[str, SpecialistTask | None, str]:
         prompt = self._build_supervisor_prompt(blackboard, goal, history)
+        assert self._llm is not None
         content = self._llm.complete_json(prompt, prompt_id=TEAM_SUPERVISOR_PROMPT)
         self._llm_calls += 1
         try:
@@ -408,7 +456,7 @@ class AdaptationTeam:
             f"{chr(10).join(history[-_HISTORY_LIMIT:]) if history else '（还没有历史决策）'}\n\n"
             "派单要求：\n"
             "1. 还没有审校结论时先派审校。\n"
-            "2. 改编会让评分过期，改完要再派审校复评。\n"
+            "2. edit_pending 为真时需要派改编。修改后补齐待评场景并重新检查一致性。\n"
             "3. 同类问题反复改仍无改进时结束，不要空转。\n"
             "4. 只能派上面列出的角色。\n"
             "5. 全量处理时 scene_ids 必须是 []；局部处理时只能填写黑板中出现的完整 "
@@ -475,14 +523,4 @@ class AdaptationTeam:
             state.last_avg = float(blackboard.review_summary().get("avg_score", 0.0))
 
     def _goal_achieved(self, blackboard: Blackboard) -> bool:
-        summary = blackboard.review_summary()
-        if not summary:
-            return False
-        if summary.get("fail_count", 1) != 0:
-            return False
-        if float(summary.get("avg_score", 0.0)) < self.threshold:
-            return False
-        # 一致性还没查过就不算达标，避免"只看分数"的假达标。
-        if "continuity" not in blackboard.role_summaries:
-            return False
-        return not blackboard.high_severity_findings()
+        return blackboard.verify().passed

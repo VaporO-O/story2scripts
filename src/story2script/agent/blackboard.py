@@ -16,7 +16,8 @@ from datetime import UTC, datetime
 from ..continuity import ContinuityFinding, summarize_findings
 from ..scene_review import ReviewReport
 from ..screenplay import Screenplay
-from .models import AgentMessage, AgentStep
+from .models import AgentMessage, AgentStep, PlanRevision, VerificationResult
+from .verification import EditGoal, invalidate_changed, merge_reviews
 
 _DIGEST_FINDINGS = 5
 _DIGEST_MESSAGES = 8
@@ -46,6 +47,7 @@ class SpecialistReport:
     observation: dict = field(default_factory=dict)
     llm_calls: int = 0
     changed_screenplay: bool = False
+    plans: list[PlanRevision] = field(default_factory=list)
 
 
 class Blackboard:
@@ -55,6 +57,7 @@ class Blackboard:
         self._lock = threading.Lock()
         self.screenplay = screenplay
         self.goal = goal
+        self.edit_goal = EditGoal.parse(screenplay, goal, threshold, team=True)
         self.threshold = threshold
         self.report: ReviewReport | None = None
         self.continuity_findings: list[ContinuityFinding] = []
@@ -79,15 +82,22 @@ class Blackboard:
             self.messages.append(message)
             return message
 
-    def set_screenplay(self, screenplay: Screenplay) -> None:
+    def set_screenplay(self, screenplay: Screenplay, initial_summary: dict | None = None) -> None:
         with self._lock:
+            if initial_summary and not self.initial_summary:
+                self.initial_summary = dict(initial_summary)
+            if self.screenplay != screenplay:
+                self.report = invalidate_changed(self.screenplay, screenplay, self.report)
+                self.continuity_findings = []
+                self.role_summaries.pop("continuity", None)
+                self.role_summaries.pop("reviewer", None)
             self.screenplay = screenplay
 
     def set_report(self, report: ReviewReport) -> None:
         with self._lock:
-            self.report = report
-            if not self.initial_summary:
-                self.initial_summary = dict(report.summary)
+            self.report = merge_reviews(self.screenplay, self.report, report)
+            if not self.initial_summary and not self.report.summary["pending_scene_ids"]:
+                self.initial_summary = dict(self.report.summary)
 
     def set_continuity_findings(self, findings: list[ContinuityFinding]) -> None:
         with self._lock:
@@ -119,6 +129,14 @@ class Blackboard:
         with self._lock:
             return summarize_findings(self.continuity_findings)
 
+    def verify(self) -> VerificationResult:
+        with self._lock:
+            checked = "continuity" in self.role_summaries
+            return self.edit_goal.verifier.check(
+                self.screenplay, self.report,
+                continuity_ok=checked and not any(f.severity == "high" for f in self.continuity_findings),
+            )
+
     def digest(self) -> dict:
         """给主管（含 LLM）看的有界状态视图。"""
         with self._lock:
@@ -127,6 +145,7 @@ class Blackboard:
             messages = list(self.messages)
             role_summaries = dict(self.role_summaries)
             scene_count = len(self.screenplay.scenes)
+            edit_pending = bool(self.edit_goal and not self.edit_goal.satisfied(self.screenplay))
 
         failing = []
         if report is not None:
@@ -143,7 +162,9 @@ class Blackboard:
         return {
             "scene_count": scene_count,
             "review": dict(report.summary) if report is not None else {},
-            "reviewed": report is not None,
+            "reviewed": report is not None and not report.summary.get("pending_scene_ids"),
+            "edit_pending": edit_pending,
+            "goal_spec": self.edit_goal.verifier.spec.model_dump(),
             "failing": failing,
             "continuity": summarize_findings(findings),
             "continuity_checked": "continuity" in role_summaries,

@@ -1137,6 +1137,7 @@ textarea {
   border: 1px solid rgba(46, 160, 105, 0.4);
 }
 
+.agent-status-unmet,
 .agent-status-budget_exhausted {
   color: #8a6413;
   background: rgba(214, 158, 46, 0.14);
@@ -1180,6 +1181,33 @@ textarea {
   padding-top: 10px;
   font-size: 13px;
   color: var(--muted);
+}
+
+.agent-plan {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.agent-plan summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.agent-plan p, .agent-plan ol {
+  margin: 6px 0;
+  color: var(--muted);
+}
+
+.agent-plan-version {
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 8px;
 }
 
 .agent-trace {

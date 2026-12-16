@@ -7,6 +7,9 @@
 from .blackboard import Blackboard, SpecialistReport, SpecialistTask
 from .core import AGENT_PROMPT_MARKER, AdaptationAgent, AgentRunOutcome
 from .memory import AgentSessionStore, Scratchpad
+from .goals import GoalParser
+from .planner import Planner
+from .verification import Verifier
 from .models import (
     AgentAction,
     AgentMessage,
@@ -30,6 +33,7 @@ from .team import (
     TeamRunOutcome,
 )
 from .tools import AgentContext, AgentToolbox, build_toolbox
+from .runtime import choose_route, run_task
 
 __all__ = [
     "AGENT_PROMPT_MARKER",
@@ -52,6 +56,9 @@ __all__ = [
     "AgentStep",
     "AgentToolbox",
     "Blackboard",
+    "GoalParser",
+    "Planner",
+    "Verifier",
     "Scratchpad",
     "SpecialistReport",
     "SpecialistTask",
@@ -59,4 +66,6 @@ __all__ = [
     "TeamRunResult",
     "build_specialists",
     "build_toolbox",
+    "choose_route",
+    "run_task",
 ]

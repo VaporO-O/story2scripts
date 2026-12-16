@@ -65,7 +65,7 @@ class ReviewSpecialist:
             scene_ids=task.scene_ids or None,
         )
         blackboard.set_report(report)
-        summary = dict(report.summary)
+        summary = blackboard.review_summary()
         failing = blackboard.failing_scene_ids()
         observation = {"summary": summary, "failing": failing[:5]}
         text = (
@@ -163,13 +163,15 @@ class AdapterSpecialist:
         self.knowledge = knowledge
 
     def _goal_text(self, blackboard: Blackboard, task: SpecialistTask) -> str:
+        if blackboard.goal.strip():
+            return blackboard.goal
         if task.instruction:
             return task.instruction
         findings = blackboard.high_severity_findings()
         if findings:
             details = "；".join(item.detail for item in findings[:2])
             return f"修正不达标场景，同时注意这些一致性问题：{details}"
-        return "把不达标的场景改写到通过机审。"
+        return "让全部场景通过机审。"
 
     def run(self, blackboard: Blackboard, task: SpecialistTask) -> SpecialistReport:
         agent = AdaptationAgent(
@@ -182,8 +184,10 @@ class AdapterSpecialist:
             blackboard.screenplay,
             goal=self._goal_text(blackboard, task),
             knowledge=self.knowledge,
+            goal_baseline=blackboard.edit_goal.original,
         )
-        blackboard.set_screenplay(outcome.screenplay)
+        changed = blackboard.screenplay != outcome.screenplay
+        blackboard.set_screenplay(outcome.screenplay, outcome.result.initial_summary)
         if outcome.report is not None:
             blackboard.set_report(outcome.report)
 
@@ -199,7 +203,8 @@ class AdapterSpecialist:
             steps=steps,
             observation={"summary": summary, "steps_used": outcome.result.steps_used},
             llm_calls=outcome.result.llm_calls,
-            changed_screenplay=True,
+            changed_screenplay=changed,
+            plans=outcome.result.plans,
         )
 
 

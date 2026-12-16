@@ -17,6 +17,10 @@ from .api_models import ChapterPreviewResponse
 from .api_models import AgentJobStartResponse
 from .api_models import AgentJobStatusResponse
 from .api_models import AgentRunRequest
+from .agent import choose_route
+from .agent.models import RouteDecision
+from .agent.plot import PlotAnalysis, run_plot_analysis
+from .api_models import PlotExtractionRequest, PlotSimulationRequest
 from .api_models import AgentSessionDetailResponse
 from .api_models import AgentSessionListResponse
 from .api_models import CharacterProfileRequest
@@ -417,6 +421,38 @@ async def list_all_jobs(limit: int = 50) -> JobListResponse:
     return JobListResponse(jobs=list_recent_jobs(limit=limit))
 
 
+@app.post("/api/agent/plot/extract", response_model=PlotAnalysis)
+def extract_plot(request: PlotExtractionRequest) -> PlotAnalysis:
+    """Extract cited events and replay the current draft without persisting it."""
+    try:
+        script = screenplay_from_yaml(request.yaml_text)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"YAML 校验失败：{exc}") from exc
+    return run_plot_analysis(script, plot_mode=request.plot_mode, budget=request.budget)
+
+
+@app.post("/api/agent/plot/simulate")
+def simulate_plot(request: PlotSimulationRequest) -> dict:
+    try:
+        script = screenplay_from_yaml(request.yaml_text)
+        return run_plot_analysis(script, change=request.change.model_dump(),
+                                 plot_mode=request.plot_mode, budget=request.budget)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/agent/route", response_model=RouteDecision)
+def preview_agent_route(request: AgentRunRequest) -> RouteDecision:
+    try:
+        return choose_route(
+            screenplay_from_yaml(request.yaml_text), request.goal, mode=request.mode,
+            strategy=request.strategy if "strategy" in request.model_fields_set else "auto",
+            threshold=request.threshold, budget=request.budget, plot_mode=request.plot_mode,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/api/agent/runs", response_model=AgentJobStartResponse)
 async def start_agent_run(request: AgentRunRequest) -> AgentJobStartResponse:
     snapshot = agent_jobs.create(request)
@@ -606,7 +642,8 @@ async def query_story_knowledge(request: RagQueryRequest) -> RagQueryResponse:
 @app.get("/api/agent/sessions/{session_id}", response_model=AgentSessionDetailResponse)
 async def get_agent_session(session_id: str) -> AgentSessionDetailResponse:
     try:
-        data = AgentSessionStore().load(session_id)
+        store = AgentSessionStore()
+        data = store.load_team(session_id) if session_id.startswith("mag-") else store.load(session_id)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return AgentSessionDetailResponse(

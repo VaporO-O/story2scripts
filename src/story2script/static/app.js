@@ -732,9 +732,9 @@ function setScriptView(view) {
   // 门禁放宽：yaml_text 只在转换完成时才有，而流式场景在那之前就该可见。
   // 仍以 yamlOutput.value 为准会把已流出的场景渲染进隐藏面板。
   if (!yamlOutput.value && !hasStreamedContent) {
-    emptyState.classList.remove("hidden");
+    emptyState.classList.toggle("hidden", view === "source");
     scriptPreview.classList.add("hidden");
-    yamlOutput.classList.add("hidden");
+    yamlOutput.classList.toggle("hidden", view !== "source");
     return;
   }
 
@@ -757,6 +757,7 @@ function setCurrentScene(sceneId) {
 
 function showScreenplay(screenplay, yamlText) {
   latestScreenplay = screenplay;
+  preparePlotSimulation(screenplay);
   yamlOutput.value = yamlText;
   renderScreenplay(screenplay);
   const scenes = screenplay.scenes || [];
@@ -1176,9 +1177,7 @@ async function validateYaml() {
   }
 
   if (data.screenplay) {
-    latestScreenplay = data.screenplay;
-    renderScreenplay(data.screenplay);
-    setScriptView(currentScriptView);
+    showScreenplay(data.screenplay, yamlOutput.value);
   }
   setMessage(data.message);
 }
@@ -1302,7 +1301,8 @@ function downloadYaml() {
 
 const AGENT_STATUS_LABELS = {
   completed: "已完成",
-  budget_exhausted: "步数耗尽",
+  unmet: "目标未达成",
+  budget_exhausted: "预算耗尽",
   failed: "已失败",
 };
 
@@ -1343,6 +1343,265 @@ function agentMetric(label, value) {
   return chip;
 }
 
+const plotPanel = document.getElementById("plotSimulation");
+const plotScene = document.getElementById("plotScene");
+const plotCharacter = document.getElementById("plotCharacter");
+const plotOperation = document.getElementById("plotOperation");
+const plotResult = document.getElementById("plotResult");
+const extractionResult = document.getElementById("extractionResult");
+const plotHybrid = document.getElementById("plotHybrid");
+const plotMode = () => plotHybrid.checked ? "hybrid" : "local";
+
+function plotRequestOptions(mode) {
+  const budget = taskBudget();
+  return { plot_mode: mode, budget };
+}
+
+function renderPlotUsage(container, data) {
+  const usage = data.usage;
+  if (usage) {
+    const parts = [`实际请求 ${usage.calls} 次`, `${usage.input_tokens + usage.output_tokens} Token`];
+    if (usage.estimated_calls) parts.push("含估算用量");
+    if (usage.estimated_cost != null) parts.push(`预估费用 ${usage.estimated_cost.toFixed(6)}`);
+    if (usage.stopped_by) parts.push(`触发上限 ${usage.stopped_by}`);
+    container.appendChild(createElement("p", "", parts.join(" · ")));
+  }
+  for (const warning of data.warnings || []) container.appendChild(createElement("p", "", warning));
+}
+
+plotHybrid.addEventListener("change", () => {
+  extractionResult.replaceChildren();
+  plotResult.replaceChildren();
+  document.getElementById("routePreview").textContent = "";
+});
+
+function preparePlotSimulation(script) {
+  plotResult.replaceChildren();
+  extractionResult.replaceChildren();
+  plotPanel.classList.remove("hidden");
+  document.getElementById("simulatePlot").disabled = !script.characters.length;
+  plotScene.replaceChildren(...script.scenes.map((s) => new Option(s.id, s.id)));
+  plotCharacter.replaceChildren(...script.characters.map((c) => new Option(c.name, c.id)));
+}
+
+function describePlotIssue(issue, names = {}) {
+  const logic = latestScreenplay?.plot_state?.logic;
+  const name = (id) => names[id] || logic?.entities.find((e) => e.id === id)?.name || id || "未知";
+  const descriptions = (issue.checks || []).map(({ expected, actual }) => {
+    if (expected.predicate === "owner") {
+      return `${name(expected.value)}需要持有${name(expected.subject)}，当前持有人为${name(actual)}`;
+    }
+    if (expected.predicate === "available" && expected.value === "true" && actual === "false") {
+      return `${name(expected.subject)}已无法参与本场行动`;
+    }
+    return "";
+  });
+  return descriptions.length && descriptions.every(Boolean) ? descriptions.join("。") : issue.message;
+}
+
+document.getElementById("extractPlot").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const script = yamlOutput.value;
+  const mode = plotMode();
+  button.disabled = true;
+  extractionResult.textContent = "正在抽取动作并沿时间线检查前置条件…";
+  try {
+    const response = await fetch("/api/agent/plot/extract", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ yaml_text: script, ...plotRequestOptions(mode) }),
+    });
+    const data = await response.json();
+    if (script !== yamlOutput.value || mode !== plotMode()) return;
+    if (!response.ok) throw new Error(errorMessage(data, "抽取失败"));
+    extractionResult.replaceChildren();
+    renderPlotAnalysis(extractionResult, data, true);
+  } catch (error) {
+    extractionResult.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+plotPanel.addEventListener("change", () => plotResult.replaceChildren());
+yamlOutput.addEventListener("input", () => plotPanel.classList.add("hidden"));
+document.getElementById("simulatePlot").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const script = yamlOutput.value;
+  const mode = plotMode();
+  const change = {
+    change_id: "preview", instruction: plotOperation.selectedOptions[0].text,
+    effective_scene_id: plotScene.value, character_id: plotCharacter.value, operation: plotOperation.value,
+  };
+  button.disabled = true;
+  plotResult.textContent = "正在检查事件依赖…";
+  try {
+    const response = await fetch("/api/agent/plot/simulate", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ yaml_text: script, change, ...plotRequestOptions(mode) }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(errorMessage(data, "推演失败"));
+    if (mode !== plotMode() || script !== yamlOutput.value || change.character_id !== plotCharacter.value ||
+        change.effective_scene_id !== plotScene.value || change.operation !== plotOperation.value) return;
+    plotResult.replaceChildren(createElement("p", "",
+      data.valid ? "未在已识别的事件中发现新矛盾。" : `模拟后发现 ${data.issues.length} 项问题`));
+    renderPlotUsage(plotResult, data);
+    if (data.source !== "provided") {
+      plotResult.appendChild(createElement("p", "",
+        `依据 ${data.event_count} 条事件（含模型补抽 ${Object.keys(data.model_support || {}).length} 条）和 ${data.assumption_count} 项假设推演，另有 ${data.unresolved_count} 处待核对。`));
+    }
+    for (const issue of data.issues) {
+      const causes = issue.checks.map((c) => c.established_by).filter(Boolean)
+        .map((id) => id === "intervention:preview" ? "本次模拟" : id);
+      plotResult.appendChild(createElement("p", "",
+        [issue.scene_id, describePlotIssue(issue, data.entity_names), causes.length ? "依据 " + causes.join("、") : ""].filter(Boolean).join(" · ")));
+    }
+  } catch (error) {
+    plotResult.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function taskBudget() {
+  const limits = {};
+  for (const [key, id] of Object.entries({
+    max_calls: "budgetCalls", max_tokens: "budgetTokens", timeout_seconds: "budgetTime",
+    price_per_million: "budgetPrice", max_cost: "budgetCost",
+  })) {
+    const field = document.getElementById(id);
+    if (!field.reportValidity()) throw new Error("请检查预算数值。");
+    if (field.value !== "") limits[key] = field.valueAsNumber;
+  }
+  if (limits.max_cost != null && !limits.price_per_million) throw new Error("金额预算需要填写单价。");
+  return limits;
+}
+
+function describeRoute(route) {
+  const labels = { inspect: "只读分析", direct: "规则规划", single: "单 Agent", team: "团队协作" };
+  if (route.hybrid_extraction) return `${labels[route.selected]} · ${route.reason} 基础请求预计 ${route.estimated_calls} 次，另按需补抽事件，可能调整路由。`;
+  return `${labels[route.selected]} · ${route.reason} 预计请求 ${route.estimated_calls} 次（不含检索和重试）。`;
+}
+
+document.getElementById("previewAgentRoute").addEventListener("click", async () => {
+  const preview = document.getElementById("routePreview");
+  try {
+    const payload = JSON.stringify(agentRunPayload());
+    preview.textContent = "正在解析目标…";
+    const response = await fetch("/api/agent/route", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: payload,
+    });
+    const route = await response.json();
+    if (!response.ok) throw new Error(errorMessage(route, "无法解析路由"));
+    preview.textContent = payload === JSON.stringify(agentRunPayload()) ? describeRoute(route) : "输入已变化，请重新预览。";
+  } catch (error) {
+    preview.textContent = error.message;
+  }
+});
+
+function renderPlotAnalysis(container, plot, open, message = "") {
+  const box = createElement("details", "agent-plan");
+  const events = plot.events || [];
+  const names = plot.entity_names || {};
+  const label = (id) => Object.hasOwn(names, id) ? names[id] : id;
+  const relations = { ally: "结盟", enemy: "敌对", neutral: "中立" };
+  const kinds = {
+    death: "死亡", revive: "复活", exit: "离场", return: "回归", move: "移动",
+    transfer: "物品交接", use_item: "使用物品", learn: "获知消息", relationship: "关系变化",
+    act: "行动", custom: "自定义事件",
+  };
+  const status = plot.valid == null ? (events.length ? "待核对" : "仅连续性筛查") : plot.valid ? "通过" : "未通过";
+  box.open = open || plot.issues.length > 0;
+  box.appendChild(createElement("summary", "",
+    `剧情推演 · ${status} · ${events.length} 条事件 · ${plot.issues.length} 项问题 · ${plot.assumption_count} 项假设`));
+  if (plot.message !== message) box.appendChild(createElement("p", "", plot.message));
+  renderPlotUsage(box, plot);
+  if (plot.affected_scene_ids.length) box.appendChild(createElement("p", "", "需复核　" + plot.affected_scene_ids.join("、")));
+  for (const [scene, sources] of Object.entries(plot.dependencies)) {
+    box.appendChild(createElement("p", "", scene + " 依赖 " + sources.join("、")));
+  }
+  for (const issue of plot.issues) {
+    box.appendChild(createElement("p", "", [issue.scene_id, issue.event_id, describePlotIssue(issue, names)].filter(Boolean).join(" · ")));
+  }
+  const citation = (ref) => `${ref.scene_id} 第 ${ref.element_index + 1} 条「${ref.quote}」`;
+  const section = (title, rows, expand = false) => {
+    if (!rows.length) return;
+    const panel = createElement("details", "agent-plan");
+    panel.open = expand;
+    panel.appendChild(createElement("summary", "", title + " · " + rows.length));
+    for (const row of rows) panel.appendChild(createElement("p", "", row));
+    box.appendChild(panel);
+  };
+  section(plot.source === "provided" ? "已有记录与原文" : "自动抽取与原文", events.map((e) => {
+    const participants = e.kind === "learn" ? [e.source_character || e.source_item, e.actor] : [e.actor, e.target];
+    const support = plot.model_support?.[e.id];
+    const source = support ? `模型补抽（自评 ${Math.round(support.confidence * 100)}%）` : plot.source === "provided" ? "" : "本地规则";
+    const refs = support?.antecedents?.map((ref) => "指代依据 " + citation(ref)) || [];
+    return [source, kinds[e.kind], participants.filter(Boolean).map(label).join(" → "),
+      e.kind === "relationship" ? relations[e.relationship] : label(e.item || e.secret || e.destination),
+      ...e.evidence.map(citation), ...refs].filter(Boolean).join(" · ");
+  }), open && events.length <= 10);
+  section("待人工核对", (plot.unresolved || []).map(citation), true);
+  section("推演采用的假设", (plot.assumptions || []).map(({fact, evidence, explanation}) =>
+    [label(fact.subject), explanation, ...evidence.map(citation)].join(" · ")));
+  container.appendChild(box);
+}
+
+function renderPlanningSummary(container, result) {
+  const { routing, usage, plot } = result;
+  const note = (text) => container.appendChild(createElement("p", "agent-summary-message", text));
+  if (routing) note(describeRoute(routing));
+  if (usage) {
+    const parts = [
+      `实际请求 ${usage.calls} 次（向量 ${usage.embedding_calls} 次）`,
+      `输入 ${usage.input_tokens} / 输出 ${usage.output_tokens} Token`,
+      `${usage.elapsed_ms} ms`,
+    ];
+    if (usage.estimated_calls) parts.push(`${usage.estimated_calls} 次用量为估算`);
+    if (usage.estimated_cost != null) parts.push(`预估费用 ${usage.estimated_cost.toFixed(6)}`);
+    if (usage.stopped_by) parts.push(`触发上限 ${usage.stopped_by}`);
+    note(parts.join(" · "));
+  }
+  if (plot) renderPlotAnalysis(container, plot, routing?.selected === "inspect", result.message);
+  const spec = result.parsed_goal;
+  const verdict = result.verification;
+  if (!spec || !verdict) return;
+  const box = createElement("details", "agent-plan");
+  const plans = result.plans || [];
+  const label = (item) =>
+    [item.scene_id, OPERATION_LABELS[item.operation] || item.operation, item.tone].filter(Boolean).join(" · ");
+  const line = (title, items) => {
+    if (items?.length) box.appendChild(createElement("p", "", title + "　" + items.join("、")));
+  };
+  box.appendChild(createElement("summary", "",
+    `目标与执行计划 · ${plans.length} 版 · ${verdict.passed ? "验收通过" : "验收未通过"}`));
+  box.open = !verdict.passed;
+  line("改写目标", spec.objectives.map(label));
+  line("保持原样", spec.protected_scene_ids);
+  line("禁用原文", spec.forbidden_phrases);
+  line("验收要求", [`每场至少 ${spec.threshold} 分`, ...(spec.require_continuity ? ["无严重一致性问题"] : [])]);
+  line("已修改", verdict.changed_scene_ids);
+  line("待复评", verdict.pending_scene_ids);
+  line("分数未达标", verdict.failing_scene_ids);
+  line("未完成改写", verdict.missing_objectives.map(label));
+  line("限制与提示", verdict.violations);
+  if (verdict.continuity_ok === false) line("一致性", ["未完成检查或仍有严重问题"]);
+  const toolNames = {review_screenplay: "审校", get_scene: "核对场景", check_continuity: "一致性检查", verify: "验收"};
+  plans.forEach((plan) => {
+    const block = createElement("details", "agent-plan-version");
+    block.appendChild(createElement("summary", "",
+      `V${plan.version} · ${ROLE_LABELS[plan.role] || "改编"} · ${plan.reason}`));
+    const list = createElement("ol", "");
+    plan.tasks.forEach((task) => {
+      const name = task.operation ? label(task) : [task.scene_id, toolNames[task.tool] || task.tool].filter(Boolean).join(" · ");
+      list.appendChild(createElement("li", "", name));
+    });
+    block.appendChild(list);
+    box.appendChild(block);
+  });
+  container.appendChild(box);
+}
+
 function renderAgentSummary(result) {
   agentEmptyState.classList.add("hidden");
   agentSummary.classList.remove("hidden");
@@ -1354,22 +1613,33 @@ function renderAgentSummary(result) {
     AGENT_STATUS_LABELS[result.status] || result.status,
   );
   const heading = createElement("div", "agent-summary-heading");
-  heading.append(statusBadge, createElement("span", "agent-goal-text", result.goal || "（默认目标：全部场景通过机审）"));
+  const readOnly = result.routing?.selected === "inspect";
+  heading.append(statusBadge, createElement("span", "agent-goal-text", result.goal || (readOnly ? "全剧剧情分析" : "（默认目标：全部场景通过机审）")));
   agentSummary.appendChild(heading);
 
   const initial = result.initial_summary || {};
   const final = result.final_summary || {};
   const metrics = createElement("div", "agent-metrics");
+  if (readOnly && result.plot) {
+    metrics.append(
+      agentMetric("需复核场景", result.plot.affected_scene_ids.length),
+      agentMetric("剧情问题", result.plot.issues.length),
+    );
+  } else if (final.avg_score != null) {
+    metrics.append(
+      agentMetric("均分", `${initial.avg_score ?? "-"} → ${final.avg_score}`),
+      agentMetric("通过场景", `${initial.pass_count ?? "-"} → ${final.pass_count ?? "-"}`),
+    );
+  }
   metrics.append(
-    agentMetric("均分", `${initial.avg_score ?? "-"} → ${final.avg_score ?? "-"}`),
-    agentMetric("通过场景", `${initial.pass_count ?? "-"} → ${final.pass_count ?? "-"}`),
-    agentMetric("步数", result.steps_used),
-    agentMetric("LLM 调用", result.llm_calls),
+    agentMetric(result.rounds_used == null ? "步数" : "协作轮次", result.rounds_used ?? result.steps_used),
+    agentMetric("规划调用", result.llm_calls),
   );
   if (result.session_id) {
     metrics.append(agentMetric("会话", result.session_id));
   }
   agentSummary.appendChild(metrics);
+  renderPlanningSummary(agentSummary, result);
   if (result.message) {
     agentSummary.appendChild(createElement("p", "agent-summary-message", result.message));
   }
@@ -1418,24 +1688,37 @@ function renderAgentTrace(trace, container = agentTrace) {
   });
 }
 
-function applyAgentRunResponse(data) {
+function applyAgentRunResponse(data, restore = false) {
   const previousHuman = latestReviewReport ? latestReviewReport.human : {};
   if (data.report) {
     latestReviewReport = data.report;
     latestReviewReport.human = { ...previousHuman, ...latestReviewReport.human };
   }
-  showScreenplay(data.screenplay, data.yaml_text);
+  if (restore || (data.result.routing?.selected !== "inspect" && !data.result.usage?.stopped_by)) {
+    showScreenplay(data.screenplay, data.yaml_text);
+  }
   renderAgentSummary(data.result);
   renderAgentTrace(data.result.trace);
+  if (data.result.routing?.selected === "team") {
+    renderTeamSummary(data.result);
+    renderTeamFindings(data.continuity_findings || []);
+    renderTeamMessages(data.result.messages || []);
+    renderAgentTrace(data.result.trace, teamTrace);
+  }
 }
 
 function agentRunPayload() {
   return {
     yaml_text: yamlOutput.value,
     goal: agentGoalInput.value.trim(),
+    plot_mode: plotMode(),
+    strategy: document.getElementById("agentStrategy").value,
+    budget: taskBudget(),
     mode: agentModeInput.value,
     threshold: Number(agentThresholdInput.value) || null,
     max_steps: Number(agentMaxStepsInput.value) || null,
+    max_rounds: Number(teamMaxRoundsInput.value) || null,
+    max_steps_per_agent: Number(agentMaxStepsInput.value) || null,
     save_session: agentSaveSessionInput.checked,
   };
 }
@@ -1487,7 +1770,8 @@ async function runAgent() {
   runAgentButton.disabled = true;
   agentSessions.classList.add("hidden");
   const modeName = agentModeInput.value === "ai" ? "AI" : "本地";
-  setMessage(`改编 Agent（${modeName}模式）已启动，自主执行审校与重写……`);
+  document.getElementById("routePreview").textContent = "";
+  setMessage(`改编 Agent（${modeName}模式）已启动，正在解析任务……`);
   resetAgentProgress();
 
   try {
@@ -1506,8 +1790,8 @@ async function runAgent() {
     const result = snapshot.result.result;
     setMessage(
       `Agent ${AGENT_STATUS_LABELS[result.status] || result.status}：${result.message} ` +
-        `均分 ${result.initial_summary.avg_score ?? "-"} → ${result.final_summary.avg_score ?? "-"}，` +
-        `共 ${result.steps_used} 步。`,
+        (result.final_summary.avg_score == null ? "" : `均分 ${result.initial_summary.avg_score ?? "-"} → ${result.final_summary.avg_score}，`) +
+        (result.rounds_used == null ? `共 ${result.steps_used} 步。` : `共 ${result.rounds_used} 轮。`),
     );
   } catch (error) {
     setMessage(error.message, true);
@@ -1527,7 +1811,7 @@ async function loadAgentSession(sessionId) {
     return;
   }
 
-  applyAgentRunResponse(data);
+  applyAgentRunResponse(data, true);
   setMessage(`已恢复会话 ${sessionId}：${data.goal || "（无目标描述）"}。`);
 }
 
@@ -1622,12 +1906,13 @@ function renderTeamSummary(result) {
     agentMetric("参与角色", Object.keys(result.role_summaries || {}).length),
   );
   if (result.llm_calls) {
-    metrics.appendChild(agentMetric("LLM 调用", result.llm_calls));
+    metrics.appendChild(agentMetric("规划调用", result.llm_calls));
   }
   if (result.session_id) {
     metrics.appendChild(agentMetric("会话", result.session_id));
   }
   teamSummary.appendChild(metrics);
+  renderPlanningSummary(teamSummary, result);
 
   if (result.message) {
     teamSummary.appendChild(createElement("p", "agent-summary-message", result.message));
@@ -1695,7 +1980,7 @@ function applyTeamRunResponse(data) {
     latestReviewReport = data.report;
     latestReviewReport.human = { ...previousHuman, ...latestReviewReport.human };
   }
-  showScreenplay(data.screenplay, data.yaml_text);
+  if (!data.result.usage?.stopped_by) showScreenplay(data.screenplay, data.yaml_text);
   renderTeamSummary(data.result);
   renderTeamFindings(data.continuity_findings);
   renderAgentTrace(data.result.trace, teamTrace);
@@ -1706,6 +1991,8 @@ function teamRunPayload() {
   return {
     yaml_text: yamlOutput.value,
     goal: teamGoalInput.value.trim(),
+    plot_mode: plotMode(),
+    budget: taskBudget(),
     mode: teamModeInput.value,
     threshold: Number(teamThresholdInput.value) || null,
     max_rounds: Number(teamMaxRoundsInput.value) || null,
@@ -1825,7 +2112,9 @@ async function listTeamSessions() {
           `${session.goal || "（无目标）"} · ${AGENT_STATUS_LABELS[session.status] || session.status} · ${session.saved_at}`,
         ),
       );
-      row.appendChild(info);
+      const restore = createElement("button", "ghost-button", "载入协作会话");
+      restore.addEventListener("click", () => loadAgentSession(session.session_id).catch((error) => setMessage(error.message, true)));
+      row.append(info, restore);
       teamSessions.appendChild(row);
     });
   } catch (error) {

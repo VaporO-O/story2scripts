@@ -2,12 +2,14 @@ import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from typing import Literal, Protocol
 
 from pydantic import BaseModel
 
 from .llm_client import LLMClient, _default_env_path, _load_env_file, loads_json_object
 from .metrics import metrics
+from .runtime_budget import token_budget_active
 from .prompt_catalog import SCENE_REVIEW_PROMPT
 from .scene_rewrite import OPERATION_PROMPTS, rewrite_scene
 from .screenplay import Dialogue, Scene, Screenplay
@@ -306,11 +308,12 @@ def review_screenplay(
             raise ValueError(f"未找到场景：{'、'.join(sorted(missing))}")
 
     results: dict[str, SceneReviewResult] = {}
-    if reviewer.mode == "ai" and len(scenes) > 1:
+    # With a token cap the next scene needs the previous request's actual usage.
+    if reviewer.mode == "ai" and len(scenes) > 1 and not token_budget_active():
         max_workers = getattr(getattr(reviewer, "llm_client", None), "max_concurrency", 4)
         with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(scenes)))) as executor:
             futures = [
-                executor.submit(reviewer.review_scene, screenplay, scene, threshold)
+                executor.submit(copy_context().run, reviewer.review_scene, screenplay, scene, threshold)
                 for scene in scenes
             ]
             for scene, future in zip(scenes, futures):

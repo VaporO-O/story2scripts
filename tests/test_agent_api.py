@@ -1,4 +1,5 @@
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -52,8 +53,12 @@ def test_agent_run_demo_succeeds():
 
     result = payload["result"]
     agent_result = result["result"]
-    assert agent_result["status"] in {"completed", "budget_exhausted"}
+    assert agent_result["status"] == "unmet"
     assert agent_result["goal"] == "全场景达标"
+    assert agent_result["parsed_goal"]["threshold"] == 9.5
+    assert agent_result["plans"][0]["tasks"][-1]["tool"] == "verify"
+    assert agent_result["verification"]["passed"] is False
+    assert agent_result["verification"]["failing_scene_ids"]
     assert agent_result["trace"]
     assert agent_result["final_summary"]["avg_score"] >= agent_result["initial_summary"]["avg_score"]
     assert result["yaml_text"].startswith("schema_version:")
@@ -110,7 +115,7 @@ def test_agent_sessions_listing(tmp_path, monkeypatch: pytest.MonkeyPatch):
     assert data["session_id"] == session_id
     assert data["goal"] == "留档"
     assert data["yaml_text"].startswith("schema_version:")
-    assert data["result"]["status"] in {"completed", "budget_exhausted"}
+    assert data["result"]["status"] == "budget_exhausted"
     assert data["report"] is not None
 
     missing = client.get("/api/agent/sessions/ag-missing")
@@ -147,3 +152,39 @@ def test_agent_run_with_invalid_novel_text_fails():
 
     assert payload["status"] == "failed"
     assert "知识库构建失败" in payload["error"]
+
+
+def test_preview_and_auto_dispatch_preserve_team_result(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_SESSION_DIR", str(tmp_path))
+    body = dict(yaml_text=sample_yaml_text(), goal="第一场加镜头，第二场加镜头",
+                threshold=0.1, strategy="auto", save_session=True, budget={"max_calls": 0})
+    route = client.post("/api/agent/route", json=body).json()
+    assert route["selected"] == "team" and route["chapter_count"] == 2
+    assert not list(tmp_path.glob("mag-*.json"))
+    start = client.post("/api/agent/runs", json=body).json()
+    data = wait_for_agent_job(start["job_id"])["result"]["result"]
+    assert data["routing"] == route
+    assert data["usage"]["calls"] == 0 and data["rounds_used"] > 0 and data["messages"]
+    assert data["verification"]["passed"]
+    restored = client.get("/api/agent/sessions/" + data["session_id"]).json()
+    assert restored["result"] == data
+
+
+def test_invalid_budget_is_rejected_before_queueing():
+    response = client.post("/api/agent/runs", json={
+        "yaml_text": sample_yaml_text(), "budget": {"max_calls": -1}
+    })
+    assert response.status_code == 422
+
+
+def test_simulated_character_exit_returns_downstream_evidence():
+    body = {
+        "yaml_text": (Path(__file__).parents[1] / "examples/plot_agent.yaml").read_text(encoding="utf-8"),
+        "change": dict(change_id="preview", instruction="离场", character_id="character-2",
+                       effective_scene_id="scene-1", operation="exit"),
+    }
+    result = client.post("/api/agent/plot/simulate", json=body).json()
+    assert result["affected_scene_ids"] == ["scene-2", "scene-3"]
+    assert result["issues"][1]["checks"][0]["established_by"] == "handover-1"
+    body["yaml_text"] = sample_yaml_text()
+    assert client.post("/api/agent/plot/simulate", json=body).status_code == 422

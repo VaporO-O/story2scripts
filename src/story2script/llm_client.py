@@ -8,6 +8,7 @@ import httpx
 
 from .llm_cache import cache_key, llm_cache
 from .metrics import metrics
+from .runtime_budget import budgeted_post
 from .security import redact_secrets
 
 
@@ -333,10 +334,11 @@ class LLMClient:
         usage: dict = {}
         try:
             try:
-                response = self.client.post(
+                response = budgeted_post(
+                    self.client,
                     request_url,
                     headers={"Authorization": f"Bearer {self.api_key}"},
-                    json=body,
+                    json_body=body,
                 )
                 response.raise_for_status()
             except httpx.TimeoutException as exc:
@@ -601,10 +603,11 @@ class LLMClient:
         prompt_chars = sum(len(text) for text in batch)
         try:
             try:
-                response = self.client.post(
+                response = budgeted_post(
+                    self.client,
                     f"{self.base_url}/embeddings",
                     headers={"Authorization": f"Bearer {self.api_key}"},
-                    json={"model": self.embed_model, "input": batch},
+                    json_body={"model": self.embed_model, "input": batch},
                 )
                 response.raise_for_status()
             except httpx.TimeoutException as exc:

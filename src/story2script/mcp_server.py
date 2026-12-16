@@ -23,7 +23,11 @@ from pathlib import Path
 import anyio
 from mcp.server.fastmcp import Context, FastMCP
 
-from .agent import AdaptationAgent, AdaptationTeam, AgentSessionStore
+from .agent import AgentSessionStore, TeamRunOutcome, run_task
+from .agent.models import Strategy
+from .agent.plot import PlotAnalysis, run_plot_analysis
+from .plot_assist import PlotMode
+from .runtime_budget import BudgetLimits
 from .api_models import ConvertRequest
 from .character_profiles_ai import get_character_profiler
 from .conversion_jobs import conversion_jobs
@@ -579,6 +583,7 @@ def _agent_result_summary(screenplay_id: str, result) -> dict:
         "llm_calls": result.llm_calls,
         "initial_summary": result.initial_summary,
         "final_summary": result.final_summary,
+        **result.model_dump(mode="json", include={"parsed_goal", "plans", "verification", "routing", "plot", "usage"}),
         "message": result.message,
         "session_id": result.session_id,
         "trace": [
@@ -594,6 +599,24 @@ def _agent_result_summary(screenplay_id: str, result) -> dict:
 
 
 @mcp.tool()
+def analyze_plot(screenplay_id: str, scene_id: str = "", change: dict | None = None,
+                 plot_mode: PlotMode = "local", budget: BudgetLimits | None = None) -> dict:
+    """从普通剧本自动抽取带引文的事件并查询依赖，优先使用已有事件记录。
+    提供 change 时模拟场末事件，如 exit，需要 change_id、instruction、character_id、
+    effective_scene_id、operation。plot_mode=hybrid 允许模型依据前文补抽，默认仅本地推演。
+    """
+    script = workspace.get_screenplay(screenplay_id).screenplay
+    result = run_plot_analysis(script, scene_id=scene_id, change=change, plot_mode=plot_mode, budget=budget)
+    return result.model_dump(mode="json") if isinstance(result, PlotAnalysis) else result
+
+
+def _agent_knowledge(novel, mode):
+    if novel is not None and novel.knowledge is None:
+        novel.knowledge = _build_novel_knowledge(novel, mode)
+    return novel.knowledge if novel else None
+
+
+@mcp.tool()
 async def run_adaptation_agent(
     screenplay_id: str,
     goal: str = "",
@@ -603,16 +626,19 @@ async def run_adaptation_agent(
     save_session: bool = False,
     novel_id: str = "",
     ctx: Context | None = None,
+    budget: BudgetLimits | None = None,
+    strategy: Strategy = "single",
+    plot_mode: PlotMode = "local",
 ) -> dict:
     """让自主改编代理接管剧本：自主规划审校/重写/复评，直到达标或预算耗尽。
 
+    strategy=auto 可按任务路由，inspect 只读推演。plot_mode=hybrid 按需调用模型补抽，计入 budget。
     goal 用自然语言描述目标（默认"让全部场景通过机审"）；执行期间该剧本被锁定。
     传 novel_id 时代理可用 search_story_context 工具检索小说前文（RAG）。
     返回决策轨迹摘要与前后分数对比；save_session 时持久化会话（可用
     load_agent_session 恢复）。
     """
     screen_agent_goal(goal)
-    agent = AdaptationAgent(mode=mode, threshold=threshold, max_steps=max_steps)
     progress_lock = threading.Lock()
     progress_notes: list[tuple[int, int, str]] = []
     finished = threading.Event()
@@ -630,17 +656,11 @@ async def run_adaptation_agent(
 
         def _work() -> None:
             try:
-                knowledge = None
-                if novel is not None:
-                    if novel.knowledge is None:
-                        novel.knowledge = _build_novel_knowledge(novel, mode)
-                    knowledge = novel.knowledge
-                box["outcome"] = agent.run(
-                    screenplay,
-                    goal=goal,
-                    progress_cb=progress_cb,
-                    session_store=session_store,
-                    knowledge=knowledge,
+                box["outcome"] = run_task(
+                    screenplay, goal, mode=mode, threshold=threshold, budget=budget,
+                    strategy=strategy, max_steps=max_steps, plot_mode=plot_mode,
+                    progress_cb=progress_cb, session_store=session_store,
+                    knowledge_factory=lambda: _agent_knowledge(novel, mode),
                 )
             except BaseException as exc:  # noqa: BLE001 - 错误经 box 转回事件循环
                 box["error"] = exc
@@ -672,8 +692,11 @@ async def run_adaptation_agent(
 
         outcome = box["outcome"]
         entry.screenplay = outcome.screenplay
-        entry.report = outcome.report
+        if outcome.report is not None:
+            entry.report = outcome.report
 
+    if isinstance(outcome, TeamRunOutcome):
+        return _team_result_summary(screenplay_id, outcome)
     return _agent_result_summary(screenplay_id, outcome.result)
 
 
@@ -688,6 +711,7 @@ def _team_result_summary(screenplay_id: str, outcome) -> dict:
         "llm_calls": result.llm_calls,
         "initial_summary": result.initial_summary,
         "final_summary": result.final_summary,
+        **result.model_dump(mode="json", include={"parsed_goal", "plans", "verification", "routing", "plot", "usage"}),
         "continuity_summary": result.continuity_summary,
         "role_summaries": result.role_summaries,
         "message": result.message,
@@ -735,6 +759,8 @@ async def run_adaptation_team(
     save_session: bool = False,
     novel_id: str = "",
     ctx: Context | None = None,
+    budget: BudgetLimits | None = None,
+    plot_mode: PlotMode = "local",
 ) -> dict:
     """让改编团队接管剧本：审校 / 一致性 / 改编三个专职代理由主管调度协作。
 
@@ -745,12 +771,6 @@ async def run_adaptation_team(
     持久化协作会话（可用 load_team_session 恢复）。
     """
     screen_agent_goal(goal)
-    team = AdaptationTeam(
-        mode=mode,
-        threshold=threshold,
-        max_rounds=max_rounds,
-        max_steps_per_agent=max_steps_per_agent,
-    )
     progress_lock = threading.Lock()
     progress_notes: list[tuple[int, int, str]] = []
     finished = threading.Event()
@@ -768,17 +788,12 @@ async def run_adaptation_team(
 
         def _work() -> None:
             try:
-                knowledge = None
-                if novel is not None:
-                    if novel.knowledge is None:
-                        novel.knowledge = _build_novel_knowledge(novel, mode)
-                    knowledge = novel.knowledge
-                box["outcome"] = team.run(
-                    screenplay,
-                    goal=goal,
-                    progress_cb=progress_cb,
-                    session_store=session_store,
-                    knowledge=knowledge,
+                box["outcome"] = run_task(
+                    screenplay, goal, mode=mode, threshold=threshold, budget=budget,
+                    strategy="team", max_rounds=max_rounds, max_steps_per_agent=max_steps_per_agent,
+                    plot_mode=plot_mode,
+                    progress_cb=progress_cb, session_store=session_store,
+                    knowledge_factory=lambda: _agent_knowledge(novel, mode),
                 )
             except BaseException as exc:  # noqa: BLE001 - 错误经 box 转回事件循环
                 box["error"] = exc
@@ -810,7 +825,8 @@ async def run_adaptation_team(
 
         outcome = box["outcome"]
         entry.screenplay = outcome.screenplay
-        entry.report = outcome.report
+        if outcome.report is not None:
+            entry.report = outcome.report
 
     return _team_result_summary(screenplay_id, outcome)
 

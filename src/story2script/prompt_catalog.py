@@ -16,6 +16,7 @@ SCENE_CHAT_PROMPT = "scene.chat_intent"
 AGENT_PLANNER_PROMPT = "agent.planner"
 TEAM_SUPERVISOR_PROMPT = "agent.team_supervisor"
 CONTINUITY_REVIEW_PROMPT = "continuity.arc_review"
+PLOT_EXTRACTION_PROMPT = "plot.extract_events"
 
 PROMPT_VERSION = "1"
 
@@ -34,6 +35,7 @@ def current_prompt_versions() -> dict[str, str]:
     from .character_profiles_ai import AICharacterProfiler
     from .continuity import _build_ai_prompt
     from .converter import AIConverter
+    from .plot_assist import build_extraction_prompt
     from .scene_chat import build_intent_prompt
     from .scene_review import AISceneReviewer
     from .scene_rewrite import AISceneRewriter
@@ -47,5 +49,6 @@ def current_prompt_versions() -> dict[str, str]:
         AGENT_PLANNER_PROMPT: AdaptationAgent._build_planner_prompt,
         TEAM_SUPERVISOR_PROMPT: AdaptationTeam._build_supervisor_prompt,
         CONTINUITY_REVIEW_PROMPT: _build_ai_prompt,
+        PLOT_EXTRACTION_PROMPT: build_extraction_prompt,
     }
     return {prompt_id: _fingerprint(builder) for prompt_id, builder in builders.items()}

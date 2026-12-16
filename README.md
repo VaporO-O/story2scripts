@@ -230,9 +230,10 @@ LLM 只负责生成 JSON；服务端负责归一化、校验和导出 YAML。校
 │   {"thought": "...",                     │
 │    "action": {"tool": "...", "params"}}  │
 │         ↓ 注册表校验                      │
-│ 工具执行 AgentToolbox（6+1 个工具）       │
+│ 工具执行 AgentToolbox                    │
 │   review / list_failing / get_scene      │
 │   rewrite / compare_scores / finish      │
+│   inspect_plot / simulate_plot_change    │
 │   search_story_context（有知识库时注册） │
 │         ↓ 紧凑观察值                      │
 │ 记录 AgentStep → Scratchpad（短期记忆）   │
@@ -251,7 +252,133 @@ LLM 只负责生成 JSON；服务端负责归一化、校验和导出 YAML。校
 
 环境变量：`AGENT_MAX_STEPS`（单次运行步数上限，默认 12）、`AGENT_SESSION_DIR`（会话存储目录）；质量阈值复用 `AI_REVIEW_THRESHOLD`。
 
+**完成判定**：`finish` 只表示停止请求。服务端按场景 ID 合并局部复评，改动后清除相关旧分数，`pending_scene_ids` 列出待评场景。正常停止时补评已有报告中的缺项，可能产生额外模型调用。只有全剧每场的最新评分均达标，且已执行识别出的指定改写，才返回 `completed`。团队还要求最新剧本通过一致性检查且没有严重问题。
+
+指定改写可写成“重写第一场对白”或“给 scene-2 增加镜头提示”。系统按关键词和场次识别目标，检查场景、对白或镜头字段是否变化。措辞与风格仍需要人审。提前停止但未通过验收返回 `unmet`，用尽步骤或轮次仍未达标返回 `budget_exhausted`，熔断返回 `failed`。异步任务的 `succeeded` 只说明结果已生成。
+
 REST 用法：`POST /api/agent/runs` 提交 `{yaml_text, goal, mode, threshold, max_steps, save_session, novel_text}`（带 `novel_text` 时代理获得 `search_story_context` 前文检索工具），轮询 `GET /api/agent/runs/{job_id}` 获取进度与逐步决策轨迹（thought / action / observation / 耗时）。MCP 用法：`run_adaptation_agent` 让 Claude 直接把某个 `screenplay_id` 交给代理接管，`load_agent_session` 恢复历史会话。Web 工作台的「改编 Agent」面板封装了同一流程：目标输入、实时进度条、决策轨迹时间线、前后分数对比与历史会话载入。
+
+### 用《寄存柜》演示推理、路由和预算
+
+工作台切到「源码」，粘贴 [《寄存柜》普通剧本](examples/plot_plain.yaml) 并校验。该样例只有剧本正文和常规元数据，无需填写事件表。
+
+1. 进入「智能改编」，展开「剧情推演」，点「抽取事件并检查因果」。核对三条动作的原文、场次、参与人和推演采用的假设。
+2. 选择第一场、沈舟、离场，点「模拟变化」。也可以直接模拟，系统会先从当前稿抽取事件，再用同一组事件和假设对比原稿与假设情境。
+3. 将目标写成「分析第一场的剧情影响」，预览路由并启动。只读分析会显示第二、三场的依赖链。默认设置下整个流程在本地完成，不改写 YAML，不消耗模型额度。
+
+也可以运行下面的 Python 示例。
+
+```python
+from pathlib import Path
+from story2script.agent import run_task
+from story2script.agent.plot import simulate_change
+from story2script.runtime_budget import BudgetLimits
+from story2script.yaml_export import screenplay_from_yaml
+
+script = screenplay_from_yaml(Path("examples/plot_plain.yaml").read_text(encoding="utf-8"))
+out = run_task(script, "分析第一场的剧情影响", budget=BudgetLimits(max_calls=0))
+print(out.result.routing.selected, out.result.usage.calls)  # inspect 0
+print(out.result.plot.dependencies)  # scene-2 依赖 scene-1，scene-3 依赖 scene-2
+
+what_if = simulate_change(script, {
+    "change_id": "leave", "instruction": "沈舟在第一场结束时离开",
+    "effective_scene_id": "scene-1", "operation": "exit", "character_id": "character-2",
+})
+print(what_if["affected_scene_ids"])  # ['scene-2', 'scene-3']
+print(what_if["issues"][-1]["checks"])  # 谁应该持有钥匙、实际持有人和据以判断的事件
+```
+
+沈舟离场后，第二场无法把钥匙还给林夏，第三场林夏就无法用钥匙开柜。模拟只在当前剧本的副本状态上推演。工具 `inspect_plot` 查询事件依赖，`simulate_plot_change` 试算场末事件。MCP 可调用 `analyze_plot(screenplay_id, scene_id)`，或传入上例的 `change` 对象运行模拟。
+
+#### 自动抽取的依据与边界
+
+- [抽取器](src/story2script/plot_extraction.py) 按场景和正文顺序匹配中文动作，使用人物表、唯一别名、道具名与同句上下文解析参与者。覆盖物品交接和使用、人物离场与回归、死亡与复活、地点移动、传递消息及关系变化。建议写清谁对谁做了什么，例如「林夏把钥匙交给沈舟」。对白用于检查发言人状态，台词里的陈述、计划、否定、假设和无法消歧的名字不会直接作为已发生的事件。
+- 默认将人物开场存活、可行动列为假设。首次使用道具时的持有人、当面交接的地点、首次传话人的知情状态等，只在对应动作发生时补齐未知条件。假设不能覆盖已有事实。模拟中断传话后，后续场景不能再靠补充假设重新取得该消息。闪回按锚点快照单独推演。
+- `POST /api/agent/plot/extract` 只需提交 `yaml_text`。结果包含来源 `source`、带场景 ID 和原文引文的 `events`、实际采用的 `assumptions`、待核对片段 `unresolved`、依赖 `dependencies` 和问题 `issues`。`POST /api/agent/plot/simulate` 额外提交上述 `change` 对象。Python 可用 `extract_plot_events(script).logic` 获取完整逐元素记录。
+- 出现可识别的矛盾时 `valid=false`。未找到明确事件时降级为连续性筛查。存在待核对的候选动作且尚未发现矛盾时 `valid=null`。规则无法覆盖全部自然语言，`valid=true` 只表示已识别事件在列出的假设下成立。
+- 已有 `plot_state.logic` 的[人工记录示例](examples/plot_agent.yaml)始终按原记录推演。自动抽取不会覆盖或修补失效的引文。局部改写后会重新检查普通剧本，原有事件丢失或引入因果矛盾时 Verifier 会阻止验收。
+
+#### 用大模型补抽跨句指代和复杂动作
+
+配置好模型后，在「智能改编」勾选「用大模型补抽跨句指代和复杂动作」，再运行剧情抽取、模拟或 Agent。默认关闭。开启后，即使改写模式是本地演示，补抽也可能向配置的模型服务发送剧本片段并产生费用。建议先限制请求次数。
+
+沿用上面的 Python 导入，将第一场换成需要跨句消解的动作。
+
+```python
+from story2script.agent.plot import run_plot_analysis
+
+script.scenes[0].elements[0].text = "林夏拿出钥匙。沈舟摊开手掌。她将它塞进他的掌心。"
+result = run_plot_analysis(script, plot_mode="hybrid", budget=BudgetLimits(max_calls=2))
+for event in result.events:
+    support = result.model_support.get(event.id)
+    if support:
+        print(event.kind, event.actor, event.target, result.entity_names.get(event.item))
+        print(event.evidence[0].quote, [ref.quote for ref in support.antecedents])
+print(result.unresolved, result.warnings, result.usage)
+```
+
+在这个例子里，本地规则先识别林夏取出钥匙。若模型将第三句识别为林夏把钥匙交给沈舟，并引用前两句，校验通过后该交接会参与第二场还钥匙、第三场开柜的推演。改写前文导致后续交接无法再确认时，Verifier 会提示原事件丢失。
+
+- **范围**　人工事件记录优先，其次保留本地已识别动作。仅对带动作线索的未识别片段请求补抽。每次提供当前动作、最多 10 条同一时间线的前文片段和其中出现的人物 ID 与名称。每条片段最多 480 字符。对白、假设及未来场景不作为补抽依据。
+- **证据**　[混合抽取器](src/story2script/plot_assist.py) 核对当前动作原文、前文引用、人物、实体和事件参数。模型自评低于 0.8、引用越界或候选冲突时跳过相应候选。自评分不能代表实际准确率，仍需核对指代和动作方向。模型失败时保留本地结果，查看 `warnings` 和 `unresolved` 可定位待核对内容。
+- **接口和费用**　抽取、模拟、单体与团队任务的 REST 和 MCP 入口均支持 `plot_mode="hybrid"` 和 `budget`，默认 `plot_mode="local"`。任务内复用同一证据窗口的结果，实际请求计入该任务的预算。预算耗尽时，单独抽取会提示并返回本地结果，模拟停止，Agent 保留输入剧本。路由预览只用本地证据，自动执行时可能因新增依赖转为团队任务。预估请求数不含补抽，实际消耗见 `usage`。
+
+#### 自动路由与预算
+
+| 自动路由 | 示例 | 执行方式 |
+| --- | --- | --- |
+| `inspect` | 分析第一场的剧情影响 | 只读，不建向量库、不做质量评分。默认不请求模型。完成表示检查已执行。 |
+| `direct` | 给第一场加镜头 | 规则规划，保留全剧审校、改写、复评和验收。AI 模式仍会请求模型。 |
+| `single` | 让所有场景通过机审 | 单 Agent 规划与重试。调用额度紧张时可切换到规则规划。 |
+| `team` | 第一场加镜头，第二场加镜头 | 跨章、要求一致性或涉及后续事件依赖的正文改动交给团队。保留独立连续性检查。 |
+
+`POST /api/agent/route` 用与执行相同的请求体预览路由，默认 `auto`。为兼容已有调用，`POST /api/agent/runs` 和 MCP 的 `run_adaptation_agent` 省略 `strategy` 时仍走 `single`，显式传 `auto` 启用自动路由，也可指定 `inspect`、`single` 或 `team`。自动分派的任务仍用原任务 ID 轮询。团队结果含 `rounds_used` 和消息流，保存到协作会话。预估请求数用于比较执行策略，未计入缓存、重试、检索和评分失败后追加的工作。
+
+单体与团队的请求都可传以下可选预算，留空表示不限制相应项目。Python 统一入口为 [run_task](src/story2script/agent/runtime.py)。
+
+```json
+{
+  "budget": {
+    "max_calls": 15,
+    "max_tokens": 60000,
+    "timeout_seconds": 90,
+    "price_per_million": 10,
+    "max_cost": 0.5
+  }
+}
+```
+
+- `usage.calls` 统计实际发出的模型请求，包括向量建库、检索、审校、主管、改写和复评。命中缓存不占调用额度。旧字段 `llm_calls` 只统计规划调用。
+- 金额预算需要提供单价。按所有相关模型输入和输出的最高单价填写，货币单位保持一致。上例的金额折算为 50,000 Token，与 Token 上限取较小值。请求前按 UTF-8 字节保守预留输入，限制输出长度。有 Token 或金额限制时逐场审校，以便结算上一场的用量。
+- 返回结果优先采用服务商的用量，缺失时按字节估算并累计 `usage.estimated_calls`。金额为估算值，服务商计费和已发请求无法精确控制。时限在步骤和请求边界检查，并限制网络超时。预算按单次运行计算，进程重启重跑会重新计量。
+- 触发上述预算时，`status` 为 `budget_exhausted`，`usage.stopped_by` 记录触发项。系统保留输入剧本，不提交未验收的中间稿。原有步数、轮次限制仍独立生效。
+
+### 目标解析、规划与验收
+
+在工作台「智能改编」输入目标，运行后展开「目标与执行计划」。可以在包含三场的剧本上尝试以下指令。
+
+> 重写第一场对白，语气更克制；给第二场增加镜头，第三场保持不变。
+
+这条指令会产生三项操作，分别检查对白文本、语气标注、镜头提示是否变化。第三场受保护。全剧各场仍要达到界面设定的分数，未达标的受保护场景只列入报告。多智能体还要在改写后复查一致性。
+
+| 阶段 | 执行方式 |
+| --- | --- |
+| [GoalParser](src/story2script/agent/goals.py) | 将中文场次、场景 ID、人物和操作关键词解析成目标，识别保护场景及引号内禁用原文。建议每个分句写清场次，后续分句可沿用前一场次。没有指定场次的局部改写默认从第一场开始。 |
+| [Planner](src/story2script/agent/planner.py) | 根据初审分数或指定目标安排任务，按依赖先后执行。离线模式使用规则，AI 模式把目标、当前计划与失败原因提供给模型选择动作。 |
+| [Verifier](src/story2script/agent/verification.py) | 根据原稿、候选稿、当前评分逐项检查。无变化、破坏已完成目标、改动保护场景或引入禁用原文时，拒绝该候选。 |
+| 动态重规划 | 工具失败时重新核对场景并带上失败原因重试。自动提分时若复评分数停滞且预算足够，改用尚未尝试的操作。AI 在指定改写未完成时提前结束，可被重新调度。 |
+
+每次单 Agent 或改编专职运行最多生成两版追加计划。重规划共用原来的步数预算，团队仍受主管轮次上限约束。计划中的 `verify` 由服务端执行。计划表示当时建议的后续任务，实际执行以 `trace` 为准。
+
+REST 的运行结果、MCP 返回值和已保存会话提供三个字段。
+
+- `parsed_goal` 包含操作目标、分数阈值、受保护场景、禁用原文和未识别要求。
+- `plans` 按版本记录触发步骤、修改原因、任务和依赖。团队结果同时包含主管计划与改编专职计划。
+- `verification` 列出修改过的场景、缺少的评分、未通过的场景、未完成的目标、约束冲突和一致性状态。
+
+验收只检查可观察到的结构变化和字面约束。例如，`禁止出现“暗号”` 会检查这两个字是否出现在候选场景中。系统无法证明改述没有泄露秘密，也无法判断表演是否真正更克制。标为 `unresolved` 的要求需要明确后再运行。
+
+运行 `python -m pytest tests/test_agent_planning.py tests/test_agent_verification.py -q` 可复现无效改写、工具失败、提前停止和多场景改写等场景。
 
 ## 多智能体协作
 
@@ -311,9 +438,9 @@ REST 用法：`POST /api/agent/teams/runs` 提交
 长篇转换的痛点是"每个分块都要携带全量跨章上下文"：此前 timeline 随章节数线性膨胀。现在项目把**章节分块 + 全局事实（人物/地点/时间线）**建成可检索的故事知识库（`story2script/rag.py`）：
 
 - **AI 转换集成**：转换第 N 章片段时，用片段文本检索 top-k（`RAG_TOP_K`，默认 3）相关前文，以「相关前文备忘」注入提示词；固定上下文只保留人物表与地点名单。跨章上下文成本从 O(章节数) 降到 O(top_k)。
-- **防未来泄漏**：检索第 N 章时严格排除第 N 章及之后的片段与时间线事件，人物/地点等全局事实不受影响。
+- **前文范围**：指定 `before_chapter=N` 只返回第 N 章之前的片段与事件。全文人物和地点摘要可能包含后文，在限定范围时一并排除。
 - **双检索器**：默认本地词法检索（字符 bigram TF-IDF + 余弦，零依赖、确定性、离线可演示）；配置 `AI_EMBED_MODEL` 后自动切换语义检索（OpenAI-compatible `/embeddings`，批量建库，调用计入 "AI embeddings" 指标维度），embedding 不可用时静默降级词法，主链路永不因 RAG 中断。
-- **Agent 集成**：运行改编 Agent 时提供小说原文（REST `novel_text` / MCP `novel_id`），planner 即可用 `search_story_context` 工具在重写前核对剧情连续性与人物设定。
+- **Agent 集成**：提供小说原文（REST `novel_text` / MCP `novel_id`）后，使用 `search_story_context(query, scene_id, top_k)`。服务端按场景来源章计算截止位置。仅当改写目标明确限定为一场时可省略场景 ID。无法定位场景、来源章重名、章节顺序与知识库不匹配时拒绝检索。
 - **独立查询**：REST `POST /api/rag/query`（`{novel_text, query, mode, top_k, before_chapter}`）与 MCP 工具 `build_novel_knowledge` / `search_novel_knowledge`。
 - 环境变量：`AI_EMBED_MODEL`、`AI_EMBED_BATCH_SIZE`（默认 16）、`RAG_TOP_K`（默认 3）、`RAG_CHUNK_CHARS`（索引分块长度，默认 600）。
 
@@ -416,6 +543,7 @@ claude mcp add story2script -- python -m story2script.mcp_server --env-file D:/s
 | `get_review_report` / `merge_human_review` | 完整审校报告 / 合并人审结论 |
 | `load_screenplay` / `get_screenplay_yaml` / `save_screenplay` | YAML 载入 / 导出 / 落盘（可旁写审校报告） |
 | `validate_yaml` | 校验剧本 YAML |
+| `analyze_plot` | 从普通剧本自动抽取带引文的事件、查询后续依赖或模拟场末变更 |
 | `extract_character_profiles` | 提取人物小传（demo/ai） |
 | `run_adaptation_agent` | 自主改编代理接管剧本：自主规划审校/重写/复评并返回决策轨迹（传 `novel_id` 可启用前文检索工具） |
 | `load_agent_session` | 恢复已持久化的 Agent 会话到工作区 |
@@ -528,7 +656,7 @@ story2script-eval run \
 
 `demo` 模式完全离线、结果可复现，适合 CI 回归门禁，但只验证本地规则和编排行为，不能代表真实模型的生成质量。`ai` 模式会记录供应商、模型、温度、推理配置、Prompt 内容指纹、Token、延迟分位数、95% 置信区间和可选成本；Demo 与 AI 分数不直接比较。
 
-当前 Demo 基线下，单 Agent 与多 Agent 都能把目标达成率从固定管线的 `0%` 提升到 `100%`，平均分均从 `8.641` 提升到 `9.065`。多 Agent 没有带来额外质量提升，本机耗时约为单 Agent 的 `2.02x`；耗时受机器环境影响，因此不作为 CI 门禁。
+当前 Demo 基线下，单 Agent 与多 Agent 都能把目标达成率从固定管线的 `0%` 提升到 `100%`，平均分均从 `8.641` 提升到 `9.065`。评测器对两种 Agent 返回的剧本另做全量审校，计入耗时与用量。评测 checkpoint 已升级到 v2，旧版无法续跑，请使用新的输出路径。
 
 真实模型对照评测默认关闭 LLM 响应缓存，避免重复采样复用同一响应。下面的价格只是命令示例，请替换为当前模型每百万 Token 的实际价格：
 
@@ -548,15 +676,7 @@ story2script-eval run \
 
 长时间评测可通过 `--checkpoint` 在每个 case 完成后原子保存进度。运行被中断后，使用完全相同的参数并追加 `--resume` 即可从最后一个已完成 case 继续；数据集、模型、Prompt 指纹、采样次数或评测参数不一致时会拒绝恢复，避免把不同实验的数据混在一起。Checkpoint 包含评测源文本与候选剧本，仅应保存在受控环境中，`evals/reports/` 默认不会提交到 Git。
 
-2026-08-08 使用 `gpt-5.6-sol`、Responses API、`high` 推理配置在 `dev` 集完成了 5 个 case × 3 次重复采样，LLM 缓存关闭。未提供价格配置，因此只统计 Token：
-
-| 方案 | 工作流完成率 | 目标达成率 | 最终分（95% CI） | p50 / p95 延迟 | 总 Tokens |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 固定管线 | 100.0% | 0.0% | 6.905（6.717–7.094） | 15.8s / 19.5s | 264,469 |
-| 单 Agent | 66.7% | 66.7% | 8.889（8.732–9.047） | 313.7s / 772.2s | 1,838,061 |
-| 多 Agent | 86.7% | 80.0% | 9.045（8.957–9.132） | 386.2s / 925.1s | 3,105,013 |
-
-在这组样本上，多 Agent 相比单 Agent 的平均最终分高 `0.1554`、目标达成率高 `13.33` 个百分点，但平均延迟为 `1.4757x`、Token 为 `1.6893x`、LLM 调用为 `1.7230x`。两者的质量置信区间仍有重叠，且多 Agent 的对白归属准确率低于单 Agent（`65.6%` vs `74.4%`）。
+历史 AI 评测的局部复评曾覆盖全剧报告，旧版完成率、目标达成率和最终分已撤回，待按新协议重测。原始结果及限制保留在[历史评测报告](docs/AI_EVALUATION_REPORT.md)。
 
 15 组匿名输出的固定 Rubric AI 辅助盲评中，多 Agent 获得 9 次偏好、单 Agent 获得 6 次偏好（`60%` vs `40%`）；多 Agent 偏好率的 95% Wilson 区间为 `35.7%–80.2%`，仍跨过 `50%`。综合质量、延迟和 Token，当前产品策略是：单 Agent 作为常规默认模式，多 Agent 作为复杂、高价值任务的质量优先选项。该盲评不冒充真实用户偏好，切换默认策略前仍需真实人工盲评和保留集验证。完整方法、结果和限制见 [`docs/AI_EVALUATION_REPORT.md`](docs/AI_EVALUATION_REPORT.md)。
 

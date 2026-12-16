@@ -266,6 +266,8 @@ class AISceneRewriter:
         if not normalized:
             raise ValueError("AI 局部重写失败：模型没有返回有效场景。")
         replacement_scene = Scene.model_validate(normalized[0])
+        replacement_scene.timeline_mode = target_scene.timeline_mode
+        replacement_scene.event_time_scene_id = target_scene.event_time_scene_id
 
         if replacement_scene.id != target_scene.id:
             raise ValueError("AI scene rewrite must keep the original scene id.")

@@ -1,14 +1,10 @@
-
-from .agent import AdaptationAgent, AgentSessionStore
+from .agent import AgentSessionStore, run_task
 from .api_models import AgentJobStatusResponse
 from .api_models import AgentRunRequest
 from .api_models import AgentRunResponse
 from .job_store import DurableJobStore
 from .metrics import metrics
-from .parser import parse_chapters
-from .rag import build_story_knowledge
 from .security import screen_agent_goal
-from .story_state import extract_global_story_state
 from .yaml_export import screenplay_from_yaml, screenplay_to_yaml
 
 
@@ -42,37 +38,20 @@ class AgentJobStore(DurableJobStore):
                 job_id,
                 progress=15,
                 stage="Agent 启动",
-                message="正在初始化改编代理并执行首轮审校。",
-            )
-            agent = AdaptationAgent(
-                mode=request.mode,
-                max_steps=request.max_steps,
-                threshold=request.threshold,
+                message="正在解析目标并选择执行策略。",
             )
 
             def progress_cb(step: int, max_steps: int, note: str) -> None:
                 progress = 15 + int(75 * step / max(1, max_steps))
                 self._update(job_id, progress=progress, stage="Agent 执行中", message=note)
 
-            session_store = AgentSessionStore() if request.save_session else None
-            knowledge = None
-            if request.novel_text.strip():
-                try:
-                    kb_chapters = parse_chapters(request.novel_text)
-                    knowledge = build_story_knowledge(
-                        kb_chapters,
-                        extract_global_story_state(kb_chapters),
-                        mode=request.mode,
-                    )
-                except ValueError as exc:
-                    raise ValueError(f"小说前文知识库构建失败：{exc}") from exc
             reached_run = True
-            outcome = agent.run(
-                screenplay,
-                goal=request.goal,
-                progress_cb=progress_cb,
-                session_store=session_store,
-                knowledge=knowledge,
+            outcome = run_task(
+                screenplay, request.goal, mode=request.mode, threshold=request.threshold,
+                strategy=request.strategy, max_steps=request.max_steps, plot_mode=request.plot_mode,
+                max_rounds=request.max_rounds, max_steps_per_agent=request.max_steps_per_agent,
+                budget=request.budget, novel_text=request.novel_text, progress_cb=progress_cb,
+                session_store=AgentSessionStore() if request.save_session else None,
             )
 
             self._update(job_id, progress=95, stage="导出结果", message="正在导出剧本与轨迹。")
@@ -81,6 +60,7 @@ class AgentJobStore(DurableJobStore):
                 screenplay=outcome.screenplay,
                 yaml_text=screenplay_to_yaml(outcome.screenplay),
                 report=outcome.report,
+                continuity_findings=getattr(outcome, "continuity_findings", []),
             )
             self._complete(job_id, result)
         except ValueError as exc:

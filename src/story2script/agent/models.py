@@ -6,8 +6,12 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from ..scene_rewrite import SceneRewriteOperation
+from ..runtime_budget import UsageReport
+from .plot import PlotAnalysis
 
-AgentRunStatus = Literal["completed", "budget_exhausted", "failed"]
+
+AgentRunStatus = Literal["completed", "unmet", "budget_exhausted", "failed"]
 
 
 class AgentAction(BaseModel):
@@ -32,7 +36,72 @@ class AgentStep(BaseModel):
     role: str = ""
 
 
-class AgentRunResult(BaseModel):
+class Objective(BaseModel):
+    scene_id: str
+    operation: SceneRewriteOperation
+    character_id: str = ""
+    tone: str = ""
+
+
+class GoalSpec(BaseModel):
+    threshold: float
+    objectives: list[Objective] = []
+    protected_scene_ids: list[str] = []
+    forbidden_phrases: list[str] = []
+    require_continuity: bool = False
+    unresolved: list[str] = []
+
+
+class PlanTask(BaseModel):
+    id: str
+    tool: str
+    scene_id: str = ""
+    operation: str = ""
+    depends_on: list[str] = []
+
+
+class PlanRevision(BaseModel):
+    version: int
+    after_step: int
+    reason: str
+    tasks: list[PlanTask]
+    role: str = "agent"
+
+
+class VerificationResult(BaseModel):
+    passed: bool
+    changed_scene_ids: list[str]
+    pending_scene_ids: list[str]
+    failing_scene_ids: list[str]
+    missing_objectives: list[Objective]
+    violations: list[str]
+    continuity_ok: bool | None = None
+
+
+Strategy = Literal["auto", "single", "team", "inspect"]
+
+
+class RouteDecision(BaseModel):
+    hybrid_extraction: bool = False
+    requested: Strategy
+    selected: Literal["direct", "single", "team", "inspect"]
+    reason: str
+    scene_ids: list[str] = []
+    chapter_count: int = 0
+    estimated_calls: int = 0
+
+
+class PlanningResult(BaseModel):
+    routing: RouteDecision | None = None
+    usage: UsageReport | None = None
+    plot: PlotAnalysis | None = None
+    # Optional for sessions saved before structured planning.
+    parsed_goal: GoalSpec | None = None
+    plans: list[PlanRevision] = []
+    verification: VerificationResult | None = None
+
+
+class AgentRunResult(PlanningResult):
     """一次 Agent 运行的完整结果（不含剧本全文，剧本另行传递）。"""
 
     status: AgentRunStatus
@@ -59,7 +128,7 @@ class AgentMessage(BaseModel):
     at: str = ""
 
 
-class TeamRunResult(BaseModel):
+class TeamRunResult(PlanningResult):
     """一次多智能体协作的完整结果（剧本与报告另行传递）。"""
 
     status: AgentRunStatus

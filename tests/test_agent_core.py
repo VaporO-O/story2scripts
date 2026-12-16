@@ -65,7 +65,8 @@ def test_demo_agent_improves_failing_screenplay():
     outcome = agent.run(screenplay, goal="全场景达标")
 
     result = outcome.result
-    assert result.status in {"completed", "budget_exhausted"}
+    assert result.status == "unmet"
+    assert result.final_summary["fail_count"] > 0
     assert result.goal == "全场景达标"
     assert result.llm_calls == 0
     assert result.steps_used == len(result.trace) > 0
@@ -156,8 +157,9 @@ def test_ai_agent_follows_scripted_plan(monkeypatch: pytest.MonkeyPatch):
     outcome = agent.run(screenplay, goal="按建议修复")
 
     result = outcome.result
-    assert result.status == "completed"
-    assert result.message == "处理完毕"
+    assert result.status == "unmet"
+    assert result.trace[-1].observation["summary"] == "处理完毕"
+    assert result.final_summary["fail_count"] == len(screenplay.scenes)
     assert result.llm_calls == 3
     assert [step.action.tool for step in result.trace if step.action] == [
         "review_screenplay",
@@ -192,7 +194,7 @@ def test_ai_agent_self_corrects_after_invalid_tool(monkeypatch: pytest.MonkeyPat
     )
 
     result = outcome.result
-    assert result.status == "completed"
+    assert result.status == "unmet"
     assert result.trace[0].error.startswith("不支持的工具")
     assert "不支持的工具" in planner_prompts[1]
 
@@ -219,7 +221,7 @@ def test_ai_agent_tolerates_non_json_planner_output(monkeypatch: pytest.MonkeyPa
         sample_screenplay()
     )
 
-    assert outcome.result.status == "completed"
+    assert outcome.result.status == "unmet"
     assert "无法解析" in outcome.result.trace[0].error
 
 
@@ -304,7 +306,7 @@ def test_toolbox_registers_search_story_context_only_with_knowledge():
 
     assert "search_story_context" in toolbox.describe()
     observation = toolbox.execute(
-        AgentAction(tool="search_story_context", params={"query": "林夏 出发"})
+        AgentAction(tool="search_story_context", params={"query": "林夏 出发", "scene_id": "scene-2"})
     )
     assert observation["retriever"] == "lexical"
     assert observation["hits"]

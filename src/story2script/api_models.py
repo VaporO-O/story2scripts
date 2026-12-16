@@ -7,6 +7,10 @@ from .screenplay import AdaptationType
 from .screenplay import GlobalStoryState
 from .screenplay import Screenplay
 from .agent.models import AgentRunResult
+from .agent.models import Strategy
+from .runtime_budget import BudgetLimits
+from .plot_state import PlotChange
+from .plot_assist import PlotMode
 from .agent.models import TeamRunResult
 from .continuity import ContinuityFinding
 from .scene_chat import ChatTurn
@@ -236,7 +240,22 @@ class ReviewReportMergeResponse(BaseModel):
     report: ReviewReport
 
 
+class PlotExtractionRequest(BaseModel):
+    yaml_text: str = Field(min_length=1)
+    plot_mode: PlotMode = "local"
+    budget: BudgetLimits | None = None
+
+
+class PlotSimulationRequest(PlotExtractionRequest):
+    change: PlotChange
+
+
 class AgentRunRequest(BaseModel):
+    plot_mode: PlotMode = "local"
+    strategy: Strategy = "single"
+    budget: BudgetLimits | None = None
+    max_rounds: int | None = None
+    max_steps_per_agent: int | None = None
     yaml_text: str = Field(min_length=1)
     goal: str = ""
     mode: str = "demo"
@@ -247,7 +266,8 @@ class AgentRunRequest(BaseModel):
 
 
 class AgentRunResponse(BaseModel):
-    result: AgentRunResult
+    result: AgentRunResult | TeamRunResult
+    continuity_findings: list[ContinuityFinding] = []
     screenplay: Screenplay
     yaml_text: str
     report: ReviewReport | None = None
@@ -276,6 +296,8 @@ class AgentSessionListResponse(BaseModel):
 
 
 class TeamRunRequest(BaseModel):
+    plot_mode: PlotMode = "local"
+    budget: BudgetLimits | None = None
     yaml_text: str = Field(min_length=1)
     goal: str = ""
     mode: str = "demo"
@@ -317,7 +339,7 @@ class AgentSessionDetailResponse(BaseModel):
     saved_at: str = ""
     goal: str = ""
     status: str = ""
-    result: AgentRunResult
+    result: AgentRunResult | TeamRunResult
     screenplay: Screenplay
     yaml_text: str
     report: ReviewReport | None = None

@@ -56,6 +56,9 @@ def test_team_run_demo_succeeds():
     result = payload["result"]["result"]
     assert result["status"] in {"completed", "budget_exhausted"}
     assert result["goal"] == "全场景达标"
+    assert result["parsed_goal"]["require_continuity"] is True
+    assert result["plans"][0]["role"] == "supervisor"
+    assert result["verification"]["continuity_ok"] is True
     assert result["rounds_used"] >= 1
     # 三个专职都参与，轨迹带角色归属
     assert set(result["role_summaries"]) == {"reviewer", "continuity", "adapter"}

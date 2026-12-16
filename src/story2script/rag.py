@@ -225,6 +225,8 @@ class StoryKnowledgeBase:
     def __init__(self, docs: list[KnowledgeDoc], retriever) -> None:
         self.docs = docs
         self._retriever = retriever
+        chapters = {doc.chapter_index: doc.chapter_title for doc in docs if doc.kind == "chunk"}
+        self.chapter_titles = tuple(chapters.get(i) for i in range(1, max(chapters, default=0) + 1))
 
     @property
     def retriever_kind(self) -> str:
@@ -247,8 +249,8 @@ class StoryKnowledgeBase:
     ) -> list[dict]:
         """检索相关文档。
 
-        ``before_chapter=N`` 时排除第 N 章及之后的 chunk/event 文档（防未来剧情
-        泄漏）；人物/地点是全局事实，不受该过滤影响。检索失败（如 embedding
+        ``before_chapter=N`` 时只允许此前章节的片段和事件，排除全文人物和地点。
+        检索失败（如 embedding
         服务异常）不抛错，返回空列表，保证调用方主流程不中断。
         """
         resolved_top_k = rag_top_k() if top_k is None else max(1, int(top_k))
@@ -275,8 +277,7 @@ class StoryKnowledgeBase:
                 continue
             if (
                 before_chapter is not None
-                and doc.kind in ("chunk", "event")
-                and doc.chapter_index >= before_chapter
+                and (doc.kind not in ("chunk", "event") or not 0 < doc.chapter_index < before_chapter)
             ):
                 continue
             candidates.append((score, doc))

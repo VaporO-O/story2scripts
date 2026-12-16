@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from ..agent import AdaptationAgent, AdaptationTeam
+from ..agent.verification import all_passed
 from ..converter import get_converter
 from ..llm_cache import CACHE_DISABLE_ENV
 from ..llm_client import LLMClient
@@ -40,7 +41,7 @@ from .scoring import EvaluationDataError, score_behavior, score_output, score_so
 from .statistics import summarize_values
 
 VARIANTS = ("fixed_pipeline", "single_agent", "multi_agent")
-CHECKPOINT_VERSION = "1"
+CHECKPOINT_VERSION = "2"
 
 
 def _clone(screenplay: Screenplay) -> Screenplay:
@@ -122,7 +123,7 @@ def _fixed_pipeline(
     return VariantMetrics(
         variant="fixed_pipeline",
         status="completed",
-        goal_achieved=fail_count == 0 and avg_score >= threshold,
+        goal_achieved=all_passed(screenplay, report, threshold),
         duration_ms=duration_ms,
         schema_valid=output.schema_valid,
         initial_avg_score=avg_score,
@@ -156,16 +157,17 @@ def _single_agent(
     outcome = AdaptationAgent(
         mode=mode, threshold=threshold, max_steps=max_steps
     ).run(screenplay, goal="让全部场景通过审校。", knowledge=knowledge)
+    verified = review_scenes_report(outcome.screenplay, mode=mode, threshold=threshold)
     duration_ms = int((time.perf_counter() - started) * 1000)
     usage = _usage()
     result = outcome.result
     initial_score, _initial_pass, _initial_fail = _score_summary(result.initial_summary)
-    final_score, pass_count, fail_count = _score_summary(result.final_summary)
+    final_score, pass_count, fail_count = _score_summary(verified.summary)
     output = score_output(outcome.screenplay, case.expected)
     return VariantMetrics(
         variant="single_agent",
         status=result.status,
-        goal_achieved=fail_count == 0 and final_score >= threshold,
+        goal_achieved=result.status == "completed" and all_passed(outcome.screenplay, verified, threshold),
         duration_ms=duration_ms,
         schema_valid=output.schema_valid,
         initial_avg_score=initial_score,
@@ -204,16 +206,22 @@ def _multi_agent(
         max_rounds=max_rounds,
         max_steps_per_agent=max_steps,
     ).run(screenplay, goal="兼顾场景质量与跨章一致性。", knowledge=knowledge)
+    verified = review_scenes_report(outcome.screenplay, mode=mode, threshold=threshold)
     duration_ms = int((time.perf_counter() - started) * 1000)
     usage = _usage()
     result = outcome.result
     initial_score, _initial_pass, _initial_fail = _score_summary(result.initial_summary)
-    final_score, pass_count, fail_count = _score_summary(result.final_summary)
+    final_score, pass_count, fail_count = _score_summary(verified.summary)
     output = score_output(outcome.screenplay, case.expected)
     return VariantMetrics(
         variant="multi_agent",
         status=result.status,
-        goal_achieved=fail_count == 0 and final_score >= threshold,
+        goal_achieved=(
+            result.status == "completed"
+            and "continuity" in result.role_summaries
+            and result.continuity_summary.get("high") == 0
+            and all_passed(outcome.screenplay, verified, threshold)
+        ),
         duration_ms=duration_ms,
         schema_valid=output.schema_valid,
         initial_avg_score=initial_score,

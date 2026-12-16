@@ -1,13 +1,10 @@
-from .agent import AdaptationTeam, AgentSessionStore
+from .agent import AgentSessionStore, run_task
 from .api_models import TeamJobStatusResponse
 from .api_models import TeamRunRequest
 from .api_models import TeamRunResponse
 from .job_store import DurableJobStore
 from .metrics import metrics
-from .parser import parse_chapters
-from .rag import build_story_knowledge
 from .security import screen_agent_goal
-from .story_state import extract_global_story_state
 from .yaml_export import screenplay_from_yaml, screenplay_to_yaml
 
 
@@ -43,37 +40,18 @@ class TeamJobStore(DurableJobStore):
                 stage="团队启动",
                 message="正在组建审校 / 一致性 / 改编三个专职代理。",
             )
-            team = AdaptationTeam(
-                mode=request.mode,
-                max_rounds=request.max_rounds,
-                threshold=request.threshold,
-                max_steps_per_agent=request.max_steps_per_agent,
-            )
 
             def progress_cb(round_no: int, max_rounds: int, note: str) -> None:
                 progress = 15 + int(75 * round_no / max(1, max_rounds))
                 self._update(job_id, progress=progress, stage="协作进行中", message=note)
 
-            knowledge = None
-            if request.novel_text.strip():
-                try:
-                    kb_chapters = parse_chapters(request.novel_text)
-                    knowledge = build_story_knowledge(
-                        kb_chapters,
-                        extract_global_story_state(kb_chapters),
-                        mode=request.mode,
-                    )
-                except ValueError as exc:
-                    raise ValueError(f"小说前文知识库构建失败：{exc}") from exc
-
-            session_store = AgentSessionStore() if request.save_session else None
             reached_run = True
-            outcome = team.run(
-                screenplay,
-                goal=request.goal,
-                progress_cb=progress_cb,
-                session_store=session_store,
-                knowledge=knowledge,
+            outcome = run_task(
+                screenplay, request.goal, mode=request.mode, threshold=request.threshold,
+                strategy="team", plot_mode=request.plot_mode,
+                max_rounds=request.max_rounds, max_steps_per_agent=request.max_steps_per_agent,
+                budget=request.budget, novel_text=request.novel_text, progress_cb=progress_cb,
+                session_store=AgentSessionStore() if request.save_session else None,
             )
 
             self._update(job_id, progress=95, stage="导出结果", message="正在导出剧本与协作轨迹。")
