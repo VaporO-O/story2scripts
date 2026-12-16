@@ -149,7 +149,7 @@ def run_task(
     strategy: Strategy = "auto",
     plot_mode: PlotMode = "local",
     mode: str = "demo",
-    budget: BudgetLimits | None = None,
+    budget: BudgetLimits | RunBudget | None = None,
     threshold: float | None = None,
     max_steps=None,
     max_rounds=None,
@@ -160,7 +160,9 @@ def run_task(
     novel_text: str = "",
     knowledge_factory=None,
 ) -> AgentRunOutcome | TeamRunOutcome:
-    meter = RunBudget(budget or BudgetLimits())
+    # Callers running controlled comparisons need the usage even if a provider raises.
+    meter = budget if isinstance(budget, RunBudget) else RunBudget(budget or BudgetLimits())
+    budget = meter.usage.limits
     route = choose_route(
         screenplay,
         goal,

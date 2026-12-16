@@ -1342,9 +1342,9 @@ function agentMetric(label, value) {
 }
 
 const plotPanel = document.getElementById("plotSimulation");
-const plotScene = document.getElementById("plotScene");
-const plotCharacter = document.getElementById("plotCharacter");
-const plotOperation = document.getElementById("plotOperation");
+const plotScene = document.getElementById("simulationScene");
+const plotCharacter = document.getElementById("simulationCharacter");
+const plotOperation = document.getElementById("simulationOperation");
 const plotResult = document.getElementById("plotResult");
 const extractionResult = document.getElementById("extractionResult");
 const plotHybrid = document.getElementById("plotHybrid");

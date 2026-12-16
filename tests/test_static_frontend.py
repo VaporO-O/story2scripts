@@ -16,6 +16,14 @@ def strip_css_comments(css: str) -> str:
     return _CSS_COMMENT_PATTERN.sub("", css)
 
 
+def test_plot_simulation_and_revision_have_independent_controls() -> None:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    for prefix in ("plot", "simulation"):
+        assert {prefix + name for name in ("Scene", "Character", "Operation")} <= set(ids)
+
+
 def test_workbench_exposes_full_conversion_mode_selector() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 

@@ -1,8 +1,17 @@
 # Story2Script
 
-Story2Script 是一个“小说 -> 结构化剧本 YAML”的改编工作台。它接受单章、多章或没有章节标题的正文，识别人物、地点和时间线，再把小说叙述改写成可预览、可编辑、可校验的剧本初稿。
+**Story2Script 是一个支持任务规划、剧情推理和多智能体协作的小说改编工作台。** 输入单章、多章或未分章的小说，生成可编辑的结构化剧本 YAML。你可以指定改写目标、受保护的场景和调用预算，再检查 Agent 做了哪些改动、哪些目标仍未完成。
 
-项目当前内置示例为《低智商犯罪》（悬疑 / 犯罪）。文档和演示都以这个示例为准。
+以《低智商犯罪》的文件袋情节为例。吴主任递出文件袋，高栋随后取出材料。如果修改交接场景，系统可以追踪后续哪些场景依赖这次交接，列出原文依据，并在改写后复查事件是否仍然成立。
+
+| 能力 | 实现 |
+| --- | --- |
+| [任务规划与验收](src/story2script/agent/runtime.py) | 拆分自然语言目标，按依赖执行改写和复评。未达标时根据失败原因重新规划。 |
+| [时序检索](src/story2script/rag.py)与[剧情推理](src/story2script/logic_engine.py) | 按来源章限制检索范围。本地规则抽取动作，可选大模型消解指代，再推演物品归属、人物状态和消息传播。 |
+| [动态路由与预算](src/story2script/runtime_budget.py) | 在只读分析、直接执行、单 Agent、团队协作间选择，统计实际请求、Token 与耗时。 |
+| [可复现的 Benchmark](docs/BENCHMARK.md) | 在同一批小说片段上评测事件抽取，在相同剧本和目标下比较三种路由策略。独立验收器直接检查最终稿。 |
+
+[启动工作台](#快速运行) · [评测指南](docs/BENCHMARK.md) · [样本标注](evals/datasets/v2/novel.json) · [历史评测与勘误](docs/AI_EVALUATION_REPORT.md)
 
 ## 功能与更新文档
 
@@ -66,9 +75,9 @@ docker compose down
 
 不要使用 `docker compose down -v`，除非确认要连同任务历史、供应商密钥和全部运行数据一起删除。备份时可备份 Docker 命名卷；恢复后重新启动 Compose 即可。单实例模式不提供多副本扩缩容，若以后部署多个实例，需要先把进程内队列和 SQLite 迁移到共享任务系统与数据库。
 
-## Demo演示
+## Demo 演示
 
-<https://www.bilibili.com/video/BV1ZyE86bEAY/>
+[观看工作台演示](https://www.bilibili.com/video/BV1ZyE86bEAY/)
 
 ## 工作台能力
 
@@ -699,6 +708,21 @@ scenes: []
 ```
 
 ## 质量评测
+
+### 《低智商犯罪》事件抽取和动态路由
+
+在仓库根目录运行下列命令。第一条完全离线，第二条只预览真实模型实验的任务清单与请求上限。
+
+```bash
+python -m story2script.evaluation benchmark
+python -m story2script.evaluation benchmark --mode ai --dry-run
+```
+
+默认选用 `examples/低智商犯罪.txt`，缺少完整版时读取仓库自带的同书节选。两者校验同一段正文的 SHA-256，只取指定片段。结果写入 `evals/reports/novel-benchmark.json` 和同名 Markdown。详见[评测协议与命令](docs/BENCHMARK.md)。
+
+当前小样本离线结果覆盖 14 道事件抽取题、5 道编辑题和 1 道只读分析题。纯规则抽取命中 10 个标注事件中的 4 个，另有 6 个漏报和 0 个误报，micro-F1 为 0.5714。自动路由在 5 道编辑题上均选中预期策略。这里只检验规则和流程，真实模型效果与成本需要另测。
+
+### 原有小说转换与审校回归
 
 项目内置了版权安全的合成评测集，用于复现固定管线、单 Agent 和多 Agent 在同一批输入上的结果。`dev` 与 `holdout` 共 10 条三章样本，覆盖场景边界、人物、对白归属、Schema、一致性故障探针和 Agent 工具行为。
 

@@ -15,6 +15,8 @@ from .runner import VARIANTS, evaluate_datasets, merge_checkpoints
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Story2Script 可复现离线评测")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    from .benchmark import add_parser
+    add_parser(subparsers)
     run = subparsers.add_parser("run", help="运行评测并生成 JSON/Markdown 报告")
     run.add_argument("--dataset", action="append", required=True, help="数据集 JSON，可重复")
     run.add_argument("--mode", choices=("demo", "ai"), default="demo")
@@ -76,6 +78,9 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "benchmark":
+        from .benchmark import benchmark_cli
+        return benchmark_cli(args)
     if args.command == "rag":
         from .retrieval import run_retrieval_eval
         if not 1 <= args.top_k <= 20:

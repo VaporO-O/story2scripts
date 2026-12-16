@@ -6,6 +6,8 @@ __pycache__/
 .agent_sessions/
 .story2script/
 .reviewagent/
+examples/低智商犯罪.txt
+examples/低智商犯罪.epub
 .ruff_cache/
 .venv/
 .env
