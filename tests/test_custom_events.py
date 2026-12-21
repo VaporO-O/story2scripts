@@ -385,9 +385,9 @@ def test_prefixed_model_rules_in_full_plan_and_followup_scene_review():
             if kwargs["prompt_id"] == "plot.plan":
                 output["logic"]["custom_rules"][0]["id"] = "custom:injury"
             if kwargs["prompt_id"] == "plot.scene_review":
-                for event in output["logic"]["events"]:
-                    if event["kind"] == "custom":
-                        event["custom_rule"] = "custom:injury"
+                for scene_event in output["logic"]["events"]:
+                    if scene_event["kind"] == "custom":
+                        scene_event["custom_rule"] = "custom:injury"
             return json.dumps(output)
 
     model = Model()
