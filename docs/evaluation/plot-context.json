@@ -1,0 +1,52 @@
+{
+  "sample": "低智商犯罪(example).txt",
+  "mode": "offline_replay",
+  "scenes": 45,
+  "required": 35,
+  "results": [
+    {
+      "window": 8192,
+      "input_limit": 5888,
+      "complete": true,
+      "reviewed": 35,
+      "audited": 35,
+      "audit_batches": 7,
+      "estimate": 43,
+      "requests": 44,
+      "peak": 5862
+    },
+    {
+      "window": 16384,
+      "input_limit": 12032,
+      "complete": true,
+      "reviewed": 35,
+      "audited": 35,
+      "audit_batches": 3,
+      "estimate": 39,
+      "requests": 40,
+      "peak": 12013
+    },
+    {
+      "window": 32768,
+      "input_limit": 24320,
+      "complete": true,
+      "reviewed": 35,
+      "audited": 35,
+      "audit_batches": 1,
+      "estimate": 37,
+      "requests": 38,
+      "peak": 24045
+    },
+    {
+      "window": 131072,
+      "input_limit": 122624,
+      "complete": true,
+      "reviewed": 35,
+      "audited": 35,
+      "audit_batches": 1,
+      "estimate": 37,
+      "requests": 38,
+      "peak": 24045
+    }
+  ]
+}

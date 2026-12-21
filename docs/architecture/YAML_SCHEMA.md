@@ -32,7 +32,7 @@ src/story2script/screenplay.py
 | `schema_version` | string | 是 | 当前固定为 `1.0` |
 | `title` | string | 是 | 剧本标题，不能为空 |
 | `genre` | string | 是 | 类型，可为空字符串 |
-| `adaptation_type` | enum | 是 | 改编类型 |
+| `adaptation_type` | string | 是 | 改编形式 |
 | `logline` | string | 是 | 一句话故事梗概，不能为空 |
 | `source` | object | 是 | 原小说章节信息 |
 | `global_state` | object | 是 | 跨章节一致性状态表 |
@@ -59,7 +59,7 @@ characters: []
 scenes: []
 ```
 
-## 3. 改编类型
+## 3. 改编形式
 
 `adaptation_type` 用于描述同一段小说要按哪种媒介和节奏改写。
 
@@ -71,7 +71,7 @@ scenes: []
 | `广播剧` | 音效、旁白、声音表演更多 |
 | `分镜脚本` | 镜头、画面、景别更多 |
 
-服务端会把该字段写入最终 `Screenplay`，并在本地转换和 AI prompt 中影响节奏、冲突密度和制作提示。
+上述为预设。也可输入「漫画分镜」「访谈播客」等自定义名称。服务端保留名称，输出仍遵循统一场景结构。AI 模式的创作方案保存在 `creative_brief` 中。
 
 ## 4. Source
 
@@ -561,7 +561,7 @@ scenes:
 - `schema_version` 必须是 `1.0`。
 - `title`、`logline` 不能为空。
 - `genre` 必填，但允许为空字符串。
-- `adaptation_type` 必须是五种改编类型之一。
+- `adaptation_type` 为 1 至 80 个字符的单行名称，去除首尾空白后不能为空。
 - `source.chapter_count >= 3`。
 - `source.chapter_titles` 至少 3 项。
 - `scenes` 至少 1 项。
@@ -610,7 +610,7 @@ YAML 适合作为 Story2Script 的中间格式：
 
 事件 kind 包括八种内置剧情操作、内部 act/use_item 和 custom。自定义事件指定 custom_rule、actor、bindings；声明式规则提供有限值域的额外属性、requires、active_roles、steps、effects、lock_effects。effects 只能修改已注册 custom: 属性，内置状态必须经过内置步骤；参数引用仅为整个字段的 $参数名。
 
-完整协议与例子见 [CUSTOM_EVENTS.md](CUSTOM_EVENTS.md)。JSON Schema 表达字段类型和形状，跨实体引用、模板绑定、事件前提、历史时间与因果完整性由 `reason_story` 单独校验。普通 YAML 结构校验通过不等于剧情规则校验通过。
+完整协议与例子见 [CUSTOM_EVENTS.md](../guides/CUSTOM_EVENTS.md)。JSON Schema 表达字段类型和形状，跨实体引用、模板绑定、事件前提、历史时间与因果完整性由 `reason_story` 单独校验。普通 YAML 结构校验通过不等于剧情规则校验通过。
 
 
 ## 18. 创作偏好 结构与编辑状态

@@ -1,6 +1,8 @@
 # Redis 与独立 Worker 使用说明
 
-更新日期：2026-11-08。已接入 Celery + Redis 任务队列、共享 LLM/Embedding 缓存、全局请求速率限制、跨进程进度流及数据库补投机制。原有 local 模式继续可用。
+本页保留可选后端的维护说明。默认安装、标准部署和 CI 均不启动 Redis 或 Celery。
+
+已接入 Celery + Redis 任务队列、共享 LLM/Embedding 缓存、全局请求速率限制、跨进程进度流及数据库补投机制。原有 local 模式继续可用。
 
 ## 架构与数据归属
 
@@ -59,7 +61,7 @@ docker compose -f compose.redis.yml up -d
 
 若已有 STORY2SCRIPT_REDIS_URL，脚本保留它，-RedisPort 不覆盖已配置 URL。Compose 只有 Redis 容器，Web 与 Worker 在主机 Python 环境运行。
 
-Linux/macOS 或手动启动：将 [config/redis.env.example](../config/redis.env.example) 中参数导出为环境变量，修改 JOBS_DB 为真实绝对路径，然后分别执行：
+Linux/macOS 或手动启动：将 [config/redis.env.example](../../config/redis.env.example) 中参数导出为环境变量，修改 JOBS_DB 为真实绝对路径，然后分别执行：
 
 ```bash
 python -m story2script.worker --concurrency 2

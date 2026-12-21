@@ -10,9 +10,9 @@
 
 浏览器使用本地隔离服务和模拟模型，完成：选择“自定义事件” → 自然语言描述受伤 → 查看健康状态与规则 → 推演发现第 4 场行动前提失效 → 确认初始事实和规则 → 改写检查 3 场、7 次模拟调用 → 6 步规则重放通过 → 采用 → 回退。回退后 YAML 与原稿逐字一致；控制台无错误。未调用真实模型服务，测试服务已停止。
 
-![自定义事件规则预览，使用模拟模型](../evals/reports/custom-event-preview.jpg)
+自定义事件规则预览，使用模拟模型的截图仅保存在本地 `evals/reports/custom-event-preview.jpg`。
 
-源码比较见 [参考项目分析](REFERENCE_PROJECT_REVIEW.md)，功能总账见 [FEATURES.md](FEATURES.md)。以下保留此前内置事件引擎批次的验证记录，避免混淆测试批次。
+源码比较见 [参考项目分析](REFERENCE_PROJECT_REVIEW.md)，功能总账见 [FEATURES.md](../FEATURES.md)。以下保留此前内置事件引擎批次的验证记录，避免混淆测试批次。
 
 ## 内置事件引擎批次：自动化结果
 
@@ -44,7 +44,7 @@
 7. 刷新后恢复任务和候选；源码入口允许在空工作台直接输入 YAML。
 8. 控制台无错误；确认框使用横向 flex 布局。
 
-![模拟模型界面验证：获知秘密的前提和来源](../evals/reports/logic-engine-browser.jpg)
+模拟模型界面验证：获知秘密的前提和来源的截图仅保存在本地 `evals/reports/logic-engine-browser.jpg`。
 
 临时验证服务已停止。截图与离线报告在本地 `evals/reports/`，该目录沿用项目的 Git 忽略规则。
 

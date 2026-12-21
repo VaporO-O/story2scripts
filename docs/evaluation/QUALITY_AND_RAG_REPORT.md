@@ -79,9 +79,9 @@
 
 工作台支持建立、查看和删除持久化索引。SQLite 文件默认放在任务数据库旁的 `story_vectors.db`，也可用 `STORY2SCRIPT_RAG_DB` 指定完整路径。`RAG_STORAGE=sqlite` 为默认持久化模式，`RAG_STORAGE=memory` 可关闭落盘；`RAG_NAMESPACE` 隔离项目/租户索引，默认为 `story2script`；修改 `RAG_EMBEDDING_REVISION` 可在同一模型标识下强制隔离新旧向量。删除索引会删除该索引保存的原文片段和不再被其他索引引用的向量。数据库中保存的是正文分块，部署时应按原文数据的敏感级别管理磁盘权限和备份。
 
-Embedding 未配置或请求失败时，系统不会报告持久化建库成功；一般检索请求会回退词法结果并标明降级。索引管理接口、完整环境变量和限制见 [持久化故事检索](RAG_STORAGE.md)。本次持久化功能由隔离 SQLite、模拟 Embedding 与并发测试验证；没有据此宣称真实 Embedding 服务或新的浏览器流程已完成验收。
+Embedding 未配置或请求失败时，系统不会报告持久化建库成功；一般检索请求会回退词法结果并标明降级。索引管理接口、完整环境变量和限制见 [持久化故事检索](../architecture/RAG_STORAGE.md)。本次持久化功能由隔离 SQLite、模拟 Embedding 与并发测试验证；没有据此宣称真实 Embedding 服务或新的浏览器流程已完成验收。
 
-2026-11-17 回归：Python 3.12 全量测试 728 项通过、5 项跳过；Ruff、章节解析/朗读队列 Node 测试、静态 JavaScript 语法检查和 `git diff --check` 通过。RAG 离线门禁的开发/留出集 Recall@5 均为 1.0，MRR 分别为 0.9722 / 0.9167。
+2026-11-17 回归：Python 3.12 全量测试 728 项通过、5 项跳过；Ruff、章节解析 Node 测试、静态 JavaScript 语法检查和 `git diff --check` 通过。RAG 离线门禁的开发/留出集 Recall@5 均为 1.0，MRR 分别为 0.9722 / 0.9167。
 
 ## 复现
 
@@ -100,4 +100,4 @@ story2script-eval rag --dataset evals/datasets/rag/v1/dev.json --mode ai --varia
 
 真实对照时使用相同模型、文档、top-k 和缓存策略。关闭缓存可设置 `STORY2SCRIPT_LLM_CACHE_DISABLE=1`。目前统计实际调用和 Token，未配置计费单价时不推算费用。没有配置 Embedding 或运行中降级的变体会明确报告不可用并以非零状态退出。
 
-此记录对应对白/RAG 优化批次；后续新增剧情功能见 [剧情改写使用说明](PLOT_REVISION_GUIDE.md) 和 [剧情联动改写设计](PLOT_REVISION_DESIGN.md)。
+此记录对应对白/RAG 优化批次；后续新增剧情功能见 [剧情改写使用说明](../guides/PLOT_REVISION_GUIDE.md) 和 [剧情联动改写设计](../archive/PLOT_REVISION_DESIGN.md)。

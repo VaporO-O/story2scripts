@@ -1,6 +1,6 @@
 # 后台任务 数据库与 Redis 的作用和升级路径
 
-核对日期：2026-11-08。本文同时记录当前状态与后续架构建议。现有任务层可靠性和创作后台任务已完成，见 [任务层使用说明](TASK_LAYER_GUIDE.md)；现已可选接入 Redis/Celery，同主机独立 Worker 可运行，见 [REDIS_GUIDE.md](REDIS_GUIDE.md)；PostgreSQL/MySQL 迁移尚未进行。
+核对日期：2026-11-08。本文同时记录当前状态与后续架构建议。现有任务层可靠性和创作后台任务已完成，见 [任务层使用说明](../deployment/TASK_LAYER_GUIDE.md)；现已可选接入 Redis/Celery，同主机独立 Worker 可运行，见 [REDIS_GUIDE.md](REDIS_GUIDE.md)；PostgreSQL/MySQL 迁移尚未进行。
 
 ## 当前实现
 

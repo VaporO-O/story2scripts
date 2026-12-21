@@ -1,8 +1,10 @@
-# 本地后台任务与恢复
+# 任务队列与恢复
 
-更新日期：2026-11-08。本文件记录默认 SQLite + 线程池任务层。后续已增加可选 Redis/Celery 模式，见 [Redis 使用说明](REDIS_GUIDE.md)；本文件中的进程内订阅说明适用于 local 模式。
+[项目首页](../../README.md) · [运行指标](OBSERVABILITY.md) · [数据库与队列](../archive/TASKS_DATABASE_REDIS.md)
 
-## 已完成的改变
+默认使用 SQLite 持久化任务，每类任务由本地线程池执行。本文的进程内进度订阅适用于 local 模式。同主机多进程部署可以选择 Redis 与 Celery。
+
+## 入队与进度
 
 - 任务先落盘再进入执行队列；存储失败返回 HTTP 503，不降级成没有持久化保障的内存任务。
 - 状态与结果写入成功后才更新内存、发布进度/完成事件。终态不能被迟到的进度或错误回调回退；损坏的成功结果也不会继续报告成功。
@@ -13,7 +15,7 @@
 
 ## 在工作台使用
 
-“创作面板”顶部增加“后台创作任务”。原来的 AI 操作按钮会先提交任务，再显示阶段进度、调用次数、累计执行时间、执行尝试次数。任务运行时可切换面板；任务输入在提交时冻结，之后的草稿编辑不会改变它。
+“剧本工作台 → 编辑与导出”顶部提供“后台创作任务”。原来的 AI 操作按钮会先提交任务，再显示阶段进度、调用次数、累计执行时间、执行尝试次数。任务运行时可切换面板；任务输入在提交时冻结，之后的草稿编辑不会改变它。
 
 刷新页面或断开浏览器连接后，可点“恢复上次创作任务”。服务器继续运行时任务会继续执行；服务器也重启时，未完成任务由本地恢复器接续执行。浏览器仅保存任务 ID/请求标识，不需要把小说全文写入 localStorage。也可从“任务历史”选择此前任务。
 
@@ -57,6 +59,18 @@
 
 ## 接口
 
+### 查询历史与取消排队
+
+`GET /api/jobs` 返回任务历史。使用创建任务时返回的 `job_id` 查询对应进度。只有排队中的任务可以取消。
+
+| 任务 | 查询状态 | 取消排队 |
+| --- | --- | --- |
+| 小说转换 | `GET /api/convert/jobs/{job_id}` | `POST /api/convert/jobs/{job_id}/cancel` |
+| 改编 Agent | `GET /api/agent/runs/{job_id}` | `POST /api/agent/runs/{job_id}/cancel` |
+| 独立团队 | `GET /api/agent/teams/runs/{job_id}` | `POST /api/agent/teams/runs/{job_id}/cancel` |
+
+### 创作任务
+
 | 方法与路径 | 行为 |
 | --- | --- |
 | POST /api/studio/jobs | 提交 operation、parameters、max_calls、timeout_seconds，返回 202 与 job_id |
@@ -94,6 +108,6 @@ operation 可为 structure、emotions、recheck；parameters 按相应已有请�
 
 仍使用 `.story2script/jobs.db`（可用 STORY2SCRIPT_JOBS_DB 指定）和每类任务的本地线程池（STORY2SCRIPT_JOBS_WORKERS，默认 2）。数据库旁会建立 `<数据库文件名>.locks` 目录保存小型锁文件；不要在任务运行时移动数据库或锁目录。恢复不需要手工删除锁文件，OS 锁会随进程退出释放。
 
-本轮没有把转换管线和 Agent 每一步全部改造成断点任务：它们保留已有的任务级恢复；剧情改写保留已有逐场检查点，创作任务新增逐响应检查点。后续 Redis/Worker 阶段已加入共享队列、缓存和限流，支持同主机独立进程；跨机器业务数据库尚未迁移。
+转换与 Agent 采用任务级恢复，中断后可能重新执行。剧情改写按场景保存检查点，创作任务按模型响应保存检查点。Agent 的运行额度与创作任务的恢复预算分开计算，详见[动态路由与预算](../architecture/AGENT_BUDGET.md)。
 
-验证详情见 [TASK_LAYER_VALIDATION.md](TASK_LAYER_VALIDATION.md)。核心代码为 job_store.py、job_lock.py、studio_jobs.py、studio_tasks.py、studio_api.py、static/studio.js；本轮测试覆盖真实子进程退出、并发重复提交、存储失败、结果恢复和前端版本保护。
+验证详情见 [TASK_LAYER_VALIDATION.md](../archive/TASK_LAYER_VALIDATION.md)。核心代码为 job_store.py、job_lock.py、studio_jobs.py、studio_tasks.py、studio_api.py、static/studio.js；本轮测试覆盖真实子进程退出、并发重复提交、存储失败、结果恢复和前端版本保护。

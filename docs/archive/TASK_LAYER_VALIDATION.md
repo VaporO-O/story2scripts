@@ -1,6 +1,6 @@
 # 本地任务层验证记录
 
-日期：2026-11-08。功能说明见 [TASK_LAYER_GUIDE.md](TASK_LAYER_GUIDE.md)。运行环境为 Windows、项目 story2script Python 环境；模型响应由测试夹具生成，任务库与供应商配置使用独立临时目录。
+日期：2026-11-08。功能说明见 [TASK_LAYER_GUIDE.md](../deployment/TASK_LAYER_GUIDE.md)。运行环境为 Windows、项目 story2script Python 环境；模型响应由测试夹具生成，任务库与供应商配置使用独立临时目录。
 
 ## 自动化结果
 
@@ -11,7 +11,6 @@
 | 原有 dev/holdout 离线回归门禁 | 19 通过 |
 | Ruff | 通过 |
 | studio.js 语法检查 | 通过 |
-| 原有朗读队列 Node 测试 | 2 通过 |
 
 全量测试保留两条现有依赖警告：Starlette TestClient 的 httpx 迁移提示，以及 pydantic-settings 的 lifespan 前向引用提示。
 
@@ -51,7 +50,7 @@
 
 模型调用日志为三次场景提取、一次全剧审校、一次分组；刷新恢复没有产生额外调用。临时验证服务已停止。
 
-![任务恢复与工作稿保护，模拟模型验证](../evals/reports/task-layer-browser.jpg)
+任务恢复与工作稿保护，模拟模型验证的截图仅保存在本地 `evals/reports/task-layer-browser.jpg`。
 
 ## 结论边界
 
@@ -66,6 +65,5 @@ python -m pytest -q
 python -m pytest tests/test_job_reliability.py tests/test_studio_jobs.py tests/test_job_store.py tests/test_scene_stream.py -q
 python -m ruff check .
 node --check src/story2script/static/studio.js
-node --test tests/speech_queue.test.cjs
 python -m story2script.evaluation run --dataset evals/datasets/v1/dev.json --dataset evals/datasets/v1/holdout.json --baseline evals/baselines/demo-v1.json --output-dir evals/reports --report-prefix task-layer-regression --fail-on-regression
 ```

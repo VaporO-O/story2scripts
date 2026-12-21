@@ -11,7 +11,6 @@
 | 最终补充回归（含 TLS 证书验证） | 17 通过，4.49 秒 |
 | 其中真实 Redis + 独立 Celery 进程测试 | 4 项；单独执行时 24.23 秒 |
 | 原有 dev/holdout 回归门禁 | 19 通过 |
-| 朗读队列 Node 测试 | 2 通过 |
 | Ruff、前端语法、Docker Compose 配置检查 | 通过 |
 
 依赖警告与此前一致：Starlette TestClient 的 httpx 迁移提示、pydantic-settings lifespan 前向引用提示，不影响本轮测试结论。
@@ -37,7 +36,7 @@ Web 和 Worker 为两个独立后台 Python 进程，使用相同的隔离 SQLit
 
 “运行指标”显示任务后端 redis、缓存 redis、Redis 已连接、在线 Worker 1、等待确认投递 0、生成/向量 RPM 60/120。界面明确标明下方指标仅属于 Web 进程，不冒充 Worker 聚合统计。控制台没有错误。
 
-![真实 Redis 与独立 Worker 的浏览器验收](../evals/reports/redis-worker-browser.jpg)
+真实 Redis 与独立 Worker 的浏览器验收的截图仅保存在本地 `evals/reports/redis-worker-browser.jpg`。
 
 临时 Web、Worker 和测试 Redis 容器在验收后清理；供应商 `.env` 和默认本地运行方式未被覆盖。正式使用按 REDIS_GUIDE.md 启动 Compose、Worker、Web。
 
