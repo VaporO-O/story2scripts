@@ -4,7 +4,7 @@ from .api_models import ConvertJobStatusResponse
 from .api_models import ConvertRequest
 from .api_models import ConvertResponse
 from .converter import get_converter
-from .creative_templates import configure_converter, finish_conversion
+from .creative_templates import configure_converter
 from .job_store import DurableJobStore
 from .metrics import metrics
 from .parser import parse_chapters
@@ -90,12 +90,12 @@ class ConversionJobStore(DurableJobStore):
                 title=request.title,
                 genre=request.genre,
                 adaptation_type=request.adaptation_type,
+                creative_goal=request.creative_goal,
                 progress_cb=progress_cb,
                 scene_cb=scene_cb,
                 meta_cb=meta_cb,
             )
 
-            finish_conversion(screenplay, request.creative_brief, converter.mode)
             review_report = None
             if request.enable_review:
                 self._update(

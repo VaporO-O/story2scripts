@@ -4,12 +4,15 @@ from uuid import uuid4
 from yaml import YAMLError
 
 from fastapi import APIRouter, HTTPException, Header
+from pydantic import ValidationError
 
+from .plot_dependencies import repair_dependency
 from .plot_jobs import plot_jobs
 from .plot_models import (
     PlotJobRequest,
     PlotJobStatus,
     PlotPlanRequest,
+    RepairDependencyRequest,
     PlotVersionRequest,
     PlotVersionResponse,
     ScriptRevision,
@@ -44,6 +47,30 @@ def _error(exc):
 def plan_plot(request: PlotPlanRequest):
     try:
         return create_plan(request)
+    except ValidationError as exc:
+        if exc.title not in {"CustomStrategy", "NaturalStrategy", "Strategy", "PlanDraft"}:
+            raise _error(exc) from exc
+        location = exc.errors(include_input=False, include_url=False)[0]["loc"]
+        part = "剧情计划"
+        if "custom_rules" in location:
+            part = "自定义事件规则"
+        elif "custom_properties" in location:
+            part = "自定义状态"
+        elif "target_event" in location:
+            part = "目标事件"
+        raise HTTPException(
+            422, f"模型返回的{part}格式有误。请明确描述角色、事件及结果后重新预览。"
+        ) from exc
+    except (ValueError, KeyError, sqlite3.Error, YAMLError) as exc:
+        raise _error(exc) from exc
+
+
+@router.post("/plans/{plan_id}/repair", response_model=RevisionPlan)
+def repair_plan_dependency(plan_id: str, request: RepairDependencyRequest):
+    try:
+        return repair_dependency(plan_id, request)
+    except ValidationError as exc:
+        raise HTTPException(422, "修复材料格式有误，本次没有更新计划，请核对后重试。") from exc
     except (ValueError, KeyError, sqlite3.Error, YAMLError) as exc:
         raise _error(exc) from exc
 
@@ -165,7 +192,9 @@ def switch_version(revision_id: str, request: PlotVersionRequest, rollback=False
             report = reason_story(
                 revision.screenplay, logic, revision.screenplay.plot_state.changes
             )
-            if not report.valid or not verify_goal(report, logic, revision.plan.change):
+            if not report.valid or not verify_goal(
+                report, logic, revision.plan.change, plan=revision.plan
+            ):
                 raise ValueError("候选版本未通过确定性规则重检，不能采用。")
             if screenplay_hash(revision.screenplay) != revision.result_hash:
                 raise ValueError("候选版本内容与保存的校验值不一致，不能采用。")

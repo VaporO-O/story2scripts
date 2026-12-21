@@ -85,16 +85,15 @@ def _clean_object(text: str) -> str:
     ).strip(" 《》")
 
 
-class _Extractor:
-    def __init__(self, script: Screenplay):
-        self.script = script
-        self.entities = {
-            c.id: Entity(id=c.id, kind="character", name=c.name) for c in script.characters
-        }
+class ActionReader:
+    """Shared action grammar. Source indexing always uses the local reader."""
+
+    def __init__(self, characters, profiles=(), helper=None):
+        self.entities = {c.id: Entity(id=c.id, kind="character", name=c.name) for c in characters}
         names = defaultdict(set)
-        for c in script.characters:
+        for c in characters:
             names[c.name].add(c.id)
-        for person in script.global_state.characters:
+        for person in profiles:
             for alias in person.aliases:
                 if alias.strip():
                     names[alias.strip()].add(person.id)
@@ -104,8 +103,9 @@ class _Extractor:
             "|".join(map(re.escape, sorted(names, key=len, reverse=True))) or r"(?!)"
         )
         self.known_items = set()
+        self.active_actors = set()
         self.unresolved = []
-        self.helper = current_assistance()
+        self.helper = helper
         self.history = deque(maxlen=MAX_CONTEXT)
         self.model_support = {}
         self.warnings = set()
@@ -162,10 +162,13 @@ class _Extractor:
                 or re.search(r"前|后|时|之后|之前|的话|的|吗|吧|并|却|如果|可能", tail)
             ):
                 return None
-            if kind == "move":
+            # A previously active actor returning to a place need not have left the story.
+            if kind == "move" or (
+                kind == "return" and tail and body.startswith("回到") and actor in self.active_actors
+            ):
                 if unresolved_reference(tail) or len(tail) > 24:
                     return None
-                return dict(kind=kind, actor=actor, destination=self.entity("location", tail))
+                return dict(kind="move", actor=actor, destination=self.entity("location", tail))
             return dict(kind=kind, actor=actor)
 
         if body.startswith(("与", "和", "同")):
@@ -283,6 +286,12 @@ class _Extractor:
                 if self.helper and len(ref.quote) <= MAX_CLAUSE and safe_action(ref.quote):
                     self.history.append(ref)
 
+
+class _Extractor(ActionReader):
+    def __init__(self, script: Screenplay):
+        super().__init__(script.characters, script.global_state.characters, current_assistance())
+        self.script = script
+
     def assumptions(self, event: Event, scene: Scene):
         """Only fill unknown prerequisites at the point of first use, never reset known facts."""
 
@@ -332,12 +341,14 @@ class _Extractor:
                     accounted.copy(),
                     self.known_items.copy(),
                     self.history.copy(),
+                    self.active_actors.copy(),
                 )
             if scene.timeline_mode != "present":
-                current = accounted, self.known_items, self.history
-                old_keys, old_names, prior = snapshots.get(
-                    scene.event_time_scene_id, (set(), set(), deque(maxlen=MAX_CONTEXT))
+                current = accounted, self.known_items, self.history, self.active_actors
+                old_keys, old_names, prior, actors = snapshots.get(
+                    scene.event_time_scene_id, (set(), set(), deque(maxlen=MAX_CONTEXT), set())
                 )
+                self.active_actors = actors.copy()
                 accounted, self.known_items = old_keys.copy(), old_names.copy()
                 self.history = prior.copy()
             ledger = SceneLogic(scene_id=scene.id, events=[], coverage=[])
@@ -381,7 +392,14 @@ class _Extractor:
                 )
             scenes.append(ledger)
             if scene.timeline_mode != "present":
-                accounted, self.known_items, self.history = current
+                accounted, self.known_items, self.history, self.active_actors = current
+            else:
+                self.active_actors.update(scene.characters_present)
+                for event in ledger.events:
+                    if event.kind in {"exit", "death"}:
+                        self.active_actors.discard(event.actor)
+                    elif event.kind in {"return", "revive"}:
+                        self.active_actors.add(event.actor)
         logic = StoryLogic(
             entities=list(self.entities.values()), initial_facts=opening, scenes=scenes
         )

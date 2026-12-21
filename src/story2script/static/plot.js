@@ -2,10 +2,10 @@
 (() => {
   const el = (id) => document.getElementById(id);
   const ui = Object.fromEntries([
-    "plotCharacter", "plotOperation", "plotScene", "plotInstruction", "plotMaxCalls", "plotTimeout",
+    "plotRepairs", "plotPlanCard", "plotResultCard", "plotPlanSummary", "plotDetails", "plotConfirm", "plotBlocker",
+    "plotInstruction", "plotMaxCalls", "plotTimeout",
     "plotPlanButton", "plotRestoreButton", "plotStatus", "plotPlanPreview", "plotGenerateButton",
     "plotResumeButton", "plotRevisionPreview", "plotAdoptButton", "plotRollbackButton", "plotDownloadButton",
-    "plotTarget", "plotItem", "plotDestination", "plotSecret", "plotSourceCharacter", "plotSourceItem", "plotRelationship",
   ].map((id) => [id, el(id)]));
   const storageKey = "story2script.plot.lastJob";
   let plan = null;
@@ -15,35 +15,50 @@
   let busy = false;
   let pollGeneration = 0;
   let plannedForm = "";
-  let logicConfirmed = false;
   let logicDirty = false;
+  const repairNotes = new Map();
   let propertyNames = new Map();
   let ruleNames = new Map();
   const labels = { death: "死亡", exit: "离场", revive: "复活", return: "回归", transfer: "物品转移", move: "地点移动", learn: "获知秘密", relationship: "关系变化", act: "行动", use_item: "使用物品", custom: "自定义事件" };
-  const fields = { target: "plotTarget", item: "plotItem", destination: "plotDestination", secret: "plotSecret", source_character: "plotSourceCharacter", source_item: "plotSourceItem", relationship: "plotRelationship" };
   const fieldLabels = { target: "另一角色", item: "物品", destination: "目的地", secret: "秘密", source_character: "来源人物", source_item: "来源物品", relationship: "关系" };
 
-  function eventParameters() {
-    return Object.fromEntries(Object.entries(fields).filter(([, id]) =>
-      ui[id].parentElement.dataset.operations.split(" ").includes(ui.plotOperation.value)
-    ).map(([key, id]) => [key, ui[id].value.trim()]));
+  function blocker() {
+    if (!plan) return "";
+    if (plannedForm !== formSignature() || yamlOutput.value !== baseYaml) return "修改要求或剧本已变化，请重新预览计划。";
+    if (logicDirty) return "账本有未保存的修改，请先点击「校验并保存账本」。";
+    if (plan.dependency_issues?.length) return "依赖依据仍待核实，处理后才能生成候选。";
+    if (plan.estimated_calls > plan.max_calls) return `预计需要 ${plan.estimated_calls} 次调用，请在「运行预算」提高上限后重新预览。`;
+    if (plan.unresolved_questions.length) return "请处理上方待确认事项，再重新预览计划。";
+    if (!plan.logic || !plan.baseline_reasoning || !plan.intervention_reasoning) return "旧计划缺少校验记录，请重新预览。";
+    if (!plan.baseline_reasoning.valid) return "原稿存在冲突，请展开详情查看「原稿规则校验」并修正事件账本。";
+    const report = plan.intervention_reasoning;
+    const target = report.steps.find((s) => s.event_id === `intervention:${plan.change.change_id}`);
+    if (target?.status !== "applied") return "变更前提不成立，请查看「变更后的影响推演」并核对角色、场景和初始事实。";
+    if (report.issues.some((i) => i.code === "goal" && i.scene_id === plan.change.effective_scene_id)) {
+      return "与本场已有变更冲突，请在描述中调整场次或修改要求后重新预览。";
+    }
+    return "";
   }
 
-  function eventFields() {
-    el("plotCustomHint").classList.toggle("hidden", ui.plotOperation.value !== "custom");
-    el("plotEventFields").querySelectorAll("[data-operations]").forEach((label) =>
-      label.classList.toggle("hidden", !label.dataset.operations.split(" ").includes(ui.plotOperation.value)));
+  function showStep(step) {
+    document.querySelectorAll(".plot-steps li").forEach((item, index) => {
+      if (index + 1 === step) item.setAttribute("aria-current", "step");
+      else item.removeAttribute("aria-current");
+    });
+    ui.plotPlanCard.classList.toggle("hidden", step !== 2 || !!jobId);
+    ui.plotResultCard.classList.toggle("hidden", step !== 3);
+    ui.plotPlanButton.textContent = step === 1 ? "预览修改计划" : "重新预览修改计划";
+    ui.plotPlanButton.className = step === 1 ? "primary-button" : "ghost-button";
   }
 
-  function ready() {
-    const target = plan?.intervention_reasoning?.steps.find((s) => s.event_id === `intervention:${plan.change.change_id}`);
-    return !!plan?.baseline_reasoning?.valid && target?.status === "applied" && plan.estimated_calls <= plan.max_calls &&
-      !plan.intervention_reasoning.issues.some((i) => i.code === "goal" && i.scene_id === plan.change.effective_scene_id);
+  function reveal(card) {
+    if (!el("plotRewritePanel").getClientRects().length) return;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({ block: "nearest" });
   }
 
   function formSignature() {
-    return JSON.stringify([ui.plotInstruction.value.trim(), ui.plotCharacter.value,
-      ui.plotScene.value, ui.plotOperation.value, ui.plotMaxCalls.value, ui.plotTimeout.value, eventParameters()]);
+    return JSON.stringify([ui.plotInstruction.value.trim(), ui.plotMaxCalls.value, ui.plotTimeout.value]);
   }
 
   function status(text, error = false) {
@@ -54,10 +69,19 @@
   function buttons() {
     ui.plotPlanButton.disabled = busy;
     ui.plotRestoreButton.disabled = busy;
-    ui.plotGenerateButton.disabled = busy || !plan || !!plan.unresolved_questions.length || !logicConfirmed || logicDirty || !ready();
+    const reason = jobId ? "" : blocker();
+    ui.plotBlocker.textContent = reason;
+    ui.plotBlocker.classList.toggle("hidden", !reason);
+    if (reason) ui.plotConfirm.checked = false;
+    ui.plotConfirm.disabled = busy || !!reason;
+    ui.plotGenerateButton.disabled = busy || !plan || !!jobId || !!reason || !ui.plotConfirm.checked;
     ui.plotAdoptButton.disabled = busy;
     ui.plotRollbackButton.disabled = busy;
     ui.plotResumeButton.disabled = busy;
+    const stale = !plan || plannedForm !== formSignature() || yamlOutput.value !== baseYaml;
+    ui.plotRepairs.querySelectorAll("button, textarea").forEach((node) => {
+      node.disabled = busy || (!node.dataset.cancel && (stale || logicDirty));
+    });
   }
 
   async function api(path, body) {
@@ -69,47 +93,148 @@
     return data;
   }
 
-  function refreshChoices() {
-    const selected = ui.plotCharacter.value;
-    const selectedScene = ui.plotScene.value;
-    ui.plotCharacter.replaceChildren(new Option("从指令识别", ""));
-    (latestScreenplay?.characters || []).forEach((c) => ui.plotCharacter.add(new Option(c.name, c.id)));
-    if ([...ui.plotCharacter.options].some((o) => o.value === selected)) ui.plotCharacter.value = selected;
-    ui.plotScene.replaceChildren();
-    (latestScreenplay?.scenes || []).forEach((s, i) =>
-      ui.plotScene.add(new Option(`第 ${i + 1} 场 · ${s.location}`, s.id)));
-    ui.plotScene.value = [...ui.plotScene.options].some((o) => o.value === selectedScene)
-      ? selectedScene : currentSceneId;
-  }
-
   function showTab(plot) {
     el("localRewritePanel").classList.toggle("hidden", plot);
     el("plotRewritePanel").classList.toggle("hidden", !plot);
     el("localRewriteTab").classList.toggle("is-active", !plot);
     el("plotRewriteTab").classList.toggle("is-active", plot);
-    if (plot) refreshChoices();
+    if (plot) buttons();
   }
   el("plotRewriteTab").addEventListener("click", () => showTab(true));
   el("localRewriteTab").addEventListener("click", () => showTab(false));
 
+  function renderRepairs() {
+    const box = ui.plotRepairs;
+    box.replaceChildren();
+    const issues = plan.dependency_issues || [];
+    if (issues.length) {
+      box.append(createElement("p", "", `有 ${issues.length} 场需要核实前文依据。请逐场决定是否修复。`));
+    }
+    issues.forEach((issue, index) => {
+      const item = createElement("details", "plot-repair");
+      item.open = index === 0 || repairNotes.has(issue.scene_id);
+      const parents = issue.parent_labels.join("、");
+      item.append(createElement("summary", "", issue.scene_label + (parents ? ` 依赖 ${parents}` : " · 引用待核实")));
+      item.append(createElement("p", "", issue.message));
+      const dep = plan.dependencies.find((d) => d.scene_id === issue.scene_id);
+      if (dep?.requires.length) item.append(createElement("p", "", `需要核实 · ${dep.requires.join("、")}`));
+      for (const quote of issue.invalid_quotes) {
+        item.append(createElement("p", "plot-error", `未找到的引用「${quote}」`));
+      }
+      item.append(createElement("blockquote", "", `本场原文节选「${issue.excerpt}」`));
+      if (issue.parent_excerpts?.length) {
+        const earlier = createElement("details", "");
+        earlier.append(createElement("summary", "", "对照前文原句"));
+        issue.parent_excerpts.forEach((text, i) => {
+          earlier.append(createElement("blockquote", "", `${issue.parent_labels[i]}「${text}」`));
+        });
+        item.append(earlier);
+      }
+      const label = createElement("label", "", "给 Agent 的修复意见（可选）");
+      const input = createElement("textarea", "");
+      input.placeholder = "例如，请优先核对提到钥匙来源的对白。";
+      input.maxLength = 1000;
+      input.value = repairNotes.get(issue.scene_id) || "";
+      input.addEventListener("input", () => repairNotes.set(issue.scene_id, input.value));
+      label.append(input);
+      const note = createElement("p", "scene-chat-hint", "只修复本场引用，保留原剧情。先查事件账本，有意见或依据不足时最多另计 1 次模型调用。");
+      const row = createElement("div", "button-row");
+      const repair = createElement("button", "primary-button", "同意并修复本场依据");
+      const cancel = createElement("button", "ghost-button", "暂不修复，返回修改要求");
+      cancel.dataset.cancel = "true";
+      repair.type = cancel.type = "button";
+      const result = createElement("p", "");
+      result.setAttribute("role", "status");
+      repair.addEventListener("click", () => repairDependency(issue.scene_id, input.value.trim(), result));
+      cancel.addEventListener("click", () => {
+        if (busy) return;
+        plan = null;
+        repairNotes.clear();
+        showStep(1);
+        buttons();
+        status("已取消修复，原稿未改变。可调整要求后重新预览。");
+        ui.plotInstruction.focus();
+      });
+      row.append(repair, cancel);
+      item.append(label, note, row, result);
+      box.append(item);
+    });
+    for (const fix of [...(plan.dependency_repairs || [])].reverse()) {
+      const item = createElement("details", "plot-repaired");
+      item.open = !issues.length && !box.childElementCount;
+      const source = fix.source === "ledger" ? "事件账本，未调用模型" : "模型调用 1 次";
+      item.append(createElement("summary", "", `${fix.scene_label} · 已修复（${source}）`));
+      if (fix.feedback) item.append(createElement("p", "", `你的意见 · ${fix.feedback}`));
+      item.append(createElement("p", "", fix.explanation));
+      for (const quote of fix.evidence) item.append(createElement("p", "", `已核对原文「${quote}」`));
+      box.append(item);
+    }
+  }
+
+  async function repairDependency(sceneId, feedback, result) {
+    if (busy || !plan || logicDirty || plannedForm !== formSignature() || yamlOutput.value !== baseYaml) return;
+    busy = true;
+    buttons();
+    result.classList.remove("plot-error");
+    result.textContent = "正在核对本场原文与事件账本……";
+    try {
+      const updated = await api(`plans/${plan.plan_id}/repair`, {
+        yaml_text: baseYaml, scene_id: sceneId, confirm_repair: true, feedback,
+      });
+      if (plannedForm !== formSignature() || yamlOutput.value !== baseYaml) {
+        status("修复期间剧本或要求已变化，未应用结果，请重新预览。", true);
+        return;
+      }
+      plan = updated;
+      repairNotes.delete(sceneId);
+      renderPlan();
+      status(blocker() || "依赖依据已修复，请核对新引用并重新确认计划。");
+      reveal(ui.plotRepairs);
+    } catch (error) {
+      result.classList.add("plot-error");
+      result.textContent = `修复未完成，保留了原计划。${error.message}`;
+    } finally {
+      busy = false;
+      buttons();
+    }
+  }
+
   function renderPlan() {
     ui.plotPlanPreview.replaceChildren();
+    ui.plotPlanPreview.scrollTop = 0;
+    ui.plotPlanSummary.replaceChildren();
+    ui.plotConfirm.checked = false;
+    ui.plotDetails.open = false;
     if (!plan) return;
+    showStep(2);
+    renderRepairs();
     propertyNames = new Map((plan.logic?.custom_properties || []).map((p) => [p.id, p.name]));
     ruleNames = new Map((plan.logic?.custom_rules || []).map((r) => [`custom:${r.id}`, r.name]));
-    const names = characterNameMap(latestScreenplay || {});
-    const target = names.get(plan.change.character_id) || plan.change.character_id;
-    ui.plotPlanPreview.append(createElement("h3", "", `${target} · ${labels[plan.change.operation]}`));
     const entities = new Map((plan.logic?.entities || []).map((e) => [e.id, e.name]));
-    const params = Object.keys(fields).filter((k) => plan.change[k]).map((k) => `${fieldLabels[k]}：${entities.get(plan.change[k]) || ({ ally: "同盟", enemy: "敌对", neutral: "中立" }[plan.change[k]]) || plan.change[k]}`);
-    if (params.length) ui.plotPlanPreview.append(createElement("p", "", params.join("；")));
-    if (plan.change.operation === "custom") renderCustomEvent(entities);
-    for (const requirement of plan.change.requires || []) ui.plotPlanPreview.append(createElement("p", "", `本次事件还要求：${factText(requirement, entities)}`));
-    ui.plotPlanPreview.append(createElement("p", "", `修改要求：${plan.change.instruction}`));
-    ui.plotPlanPreview.append(createElement("p", "", `生效点：${plan.change.effective_scene_id} 场末；检查后续 ${plan.scenes.length} 场。预计 ${plan.estimated_calls} 次调用，最多 ${plan.max_calls} 次（含修复）。`));
-    for (const question of plan.unresolved_questions) {
-      ui.plotPlanPreview.append(createElement("p", "plot-error", `待确认：${question}`));
+    const target = entities.get(plan.change.character_id) || plan.change.character_id;
+    const scene = plan.scene_label || plan.change.effective_scene_id;
+    const changeCount = plan.scenes.filter((s) => s.rewrite).length;
+    ui.plotPlanSummary.append(createElement("h3", "", `确认修改计划 · ${target} · ${labels[plan.change.operation]}`));
+    ui.plotPlanSummary.append(createElement("p", "", `${scene} 场末生效，预计改写 ${changeCount} 场，共检查 ${plan.scenes.length} 场。`));
+    const rule = plan.logic?.custom_rules?.find((r) => r.id === plan.change.custom_rule);
+    if (rule) ui.plotPlanSummary.append(createElement("p", "", `${rule.name} · ${rule.description}`));
+    const old = plan.replaced_event;
+    if (old) {
+      const quote = old.evidence?.[0]?.quote;
+      ui.plotPlanSummary.append(createElement("p", "", `替换原事件 · ${entities.get(old.actor) || old.actor} · ${ruleNames.get("custom:" + old.custom_rule) || labels[old.kind]}${quote ? "「" + quote + "」" : ""}`));
+    } else if (plan.scene_excerpt) {
+      ui.plotPlanSummary.append(createElement("p", "scene-chat-hint", `新增情节 · 起始场原文「${plan.scene_excerpt}」`));
     }
+    const params = Object.keys(fieldLabels).filter((k) => plan.change[k]).map((k) => `${fieldLabels[k]}：${entities.get(plan.change[k]) || ({ ally: "同盟", enemy: "敌对", neutral: "中立" }[plan.change[k]]) || plan.change[k]}`);
+    if (params.length) ui.plotPlanSummary.append(createElement("p", "", params.join("、")));
+    for (const requirement of plan.change.requires || []) ui.plotPlanSummary.append(createElement("p", "", `事件前提 · ${factText(requirement, entities)}`));
+    ui.plotPlanSummary.append(createElement("p", "", `改写安排 · ${plan.scenes[0].replacement_beats.join("、")}`));
+    ui.plotPlanPreview.append(createElement("p", "", `原始要求 · ${plan.change.instruction}`));
+    ui.plotPlanSummary.append(createElement("p", "scene-chat-hint", `预览已调用 ${plan.preview_calls || 1} 次。生成与检查预计 ${plan.estimated_calls} 次，含 ${plan.audit_calls || 1} 批最终核验，上限 ${plan.max_calls} 次。`));
+    for (const question of plan.unresolved_questions) {
+      ui.plotPlanSummary.append(createElement("p", "plot-error", `待确认 · ${question}`));
+    }
+    if (plan.change.operation === "custom") renderCustomEvent(entities);
     for (const warning of plan.warnings) {
       ui.plotPlanPreview.append(createElement("p", "scene-chat-hint", warning));
     }
@@ -126,10 +251,12 @@
       const dependency = plan.dependencies.find((d) => d.scene_id === scene.scene_id);
       if (dependency?.depends_on_scene_ids.length) {
         details.append(createElement("p", "scene-chat-hint", `依赖：${dependency.depends_on_scene_ids.join("、")}`));
+        for (const quote of dependency.evidence) details.append(createElement("p", "", `依据「${quote}」`));
       }
       ui.plotPlanPreview.append(details);
     }
-    ui.plotGenerateButton.classList.toggle("hidden", !!plan.unresolved_questions.length);
+    const assumptions = plan.logic?.initial_facts.filter((f) => f.assumption).length || 0;
+    ui.plotDetails.querySelector("summary").textContent = `核对初始事实（含 ${assumptions} 项假设）、规则与逐场影响`;
   }
 
   function valueText(value, entities) {
@@ -155,7 +282,7 @@
     for (const f of rule.requires) box.append(createElement("p", "", `前提：${ruleFact(f)}`));
     for (const step of rule.steps) {
       box.append(createElement("p", "", `执行步骤：${entities.get(substitute(step.actor)) || step.actor} · ${labels[step.kind]}`));
-      for (const key of Object.keys(fields)) if (step[key]) box.append(createElement("p", "scene-chat-hint", `${fieldLabels[key]}：${valueText(substitute(step[key]), entities)}`));
+      for (const key of Object.keys(fieldLabels)) if (step[key]) box.append(createElement("p", "scene-chat-hint", `${fieldLabels[key]}：${valueText(substitute(step[key]), entities)}`));
     }
     for (const f of rule.effects) box.append(createElement("p", "", `结果：${ruleFact(f)}`));
     if (rule.lock_effects) box.append(createElement("p", "scene-chat-hint", "结果将保持锁定，须明确批准新的事件才能更改。"));
@@ -185,15 +312,13 @@
   }
 
   function renderLogicPlan(entities) {
-    logicConfirmed = false;
     logicDirty = false;
     if (!plan.logic) {
       ui.plotPlanPreview.append(createElement("p", "plot-error", "旧计划没有事件账本，请重新预览。"));
       return;
     }
     const facts = createElement("details", "plot-scene");
-    facts.open = true;
-    facts.append(createElement("summary", "", "确认故事开始前的事实"));
+    facts.append(createElement("summary", "", `故事开始前的事实 · ${plan.logic.initial_facts.length} 项`));
     facts.append(createElement("p", "scene-chat-hint", "以下事实将用于判断行动是否成立。检查是否误用了后续才发生的事情；没有原文确证的内容会标为假设。"));
     const list = createElement("ul", "");
     for (const seed of plan.logic.initial_facts) {
@@ -232,9 +357,7 @@
     input.value = JSON.stringify(plan.logic, null, 2);
     const save = createElement("button", "ghost-button", "校验并保存账本");
     save.type = "button";
-    const confirm = document.createElement("input");
-    confirm.type = "checkbox";
-    input.addEventListener("input", () => { logicDirty = true; logicConfirmed = false; confirm.checked = false; buttons(); });
+    input.addEventListener("input", () => { logicDirty = true; buttons(); });
     save.addEventListener("click", async () => {
       if (busy) return;
       busy = true; buttons();
@@ -242,16 +365,13 @@
         const updated = JSON.parse(input.value);
         plan = await api(`plans/${plan.plan_id}/logic`, { logic: updated });
         renderPlan();
-        status(ready() ? "账本已保存并校验，请重新确认初始事实。" : "账本已保存，请查看规则校验中的待处理项。", !ready());
+        status("账本已保存并重新校验，请核对更新后的计划。");
+        reveal(ui.plotPlanCard);
       } catch (error) { status(error.message, true); }
       finally { busy = false; buttons(); }
     });
     editor.append(input, save);
     ui.plotPlanPreview.append(editor);
-    const consent = createElement("label", "plot-confirm");
-    consent.append(confirm, document.createTextNode("我已核对初始事实、假设及自定义规则，允许以此为基础改写。"));
-    confirm.addEventListener("change", () => { logicConfirmed = confirm.checked; buttons(); });
-    ui.plotPlanPreview.append(consent);
   }
 
   function sceneText(scene, names) {
@@ -263,19 +383,24 @@
   function renderRevision() {
     ui.plotRevisionPreview.replaceChildren();
     if (!revision) return;
+    showStep(3);
     window.Studio?.setCandidate(revision);
     propertyNames = new Map((revision.screenplay.plot_state?.logic?.custom_properties || []).map((p) => [p.id, p.name]));
     ruleNames = new Map((revision.screenplay.plot_state?.logic?.custom_rules || []).map((r) => [`custom:${r.id}`, r.name]));
     const names = characterNameMap(revision.screenplay);
     ui.plotRevisionPreview.append(createElement("h3", "", "候选剧本 · 修改对照"));
-    ui.plotRevisionPreview.append(createElement("p", "", `已检查 ${revision.scanned_scene_ids.length} 场，修改 ${revision.changes.length} 场；模型调用 ${revision.calls} 次。${revision.issues.length ? "还有问题，不能采用。" : "检查通过，请预览后采用。"}`));
+    ui.plotRevisionPreview.append(createElement("p", "", `已检查 ${revision.scanned_scene_ids.length} 场，修改 ${revision.changes.length} 场，模型调用 ${revision.calls} 次。${revision.issues.length ? "还有问题，不能采用。" : "检查通过。"}`));
     for (const issue of revision.issues) {
       ui.plotRevisionPreview.append(createElement("p", "plot-error", `${issue.scene_id}：${issue.message}`));
     }
     renderReport(ui.plotRevisionPreview, revision.reasoning, "候选版本规则校验", new Map((revision.screenplay.plot_state?.logic?.entities || []).map((e) => [e.id, e.name])));
+    const changes = createElement("details", "plot-changes");
+    changes.append(createElement("summary", "", `查看 ${revision.changes.length} 场改写前后对比`));
+    const list = createElement("div", "plot-change-list");
     for (const change of revision.changes) {
       const details = document.createElement("details");
       details.className = "plot-scene";
+      details.open = revision.changes.length === 1;
       details.append(createElement("summary", "", `${change.scene_id} · 查看改写前后`));
       details.append(createElement("p", "", change.reason));
       const compare = createElement("div", "plot-compare");
@@ -285,11 +410,13 @@
         compare.append(column);
       }
       details.append(compare);
-      ui.plotRevisionPreview.append(details);
+      list.append(details);
     }
+    changes.append(list);
+    if (revision.changes.length) ui.plotRevisionPreview.append(changes);
     versionButtons();
     ui.plotDownloadButton.classList.remove("hidden");
-    ui.plotGenerateButton.classList.add("hidden");
+    reveal(ui.plotResultCard);
   }
 
   function versionButtons() {
@@ -306,26 +433,26 @@
     baseYaml = yamlOutput.value;
     plannedForm = formSignature();
     const request = { yaml_text: baseYaml, novel_text: novelInput.value, instruction: ui.plotInstruction.value.trim(),
-      character_id: ui.plotCharacter.value, scene_id: ui.plotScene.value || currentSceneId,
-      operation: ui.plotOperation.value, max_calls: Number(ui.plotMaxCalls.value),
-      timeout_seconds: Number(ui.plotTimeout.value), ...eventParameters() };
+      max_calls: Number(ui.plotMaxCalls.value), timeout_seconds: Number(ui.plotTimeout.value) };
     plan = null;
+    repairNotes.clear();
     revision = null;
+    jobId = "";
+    showStep(1);
     ui.plotPlanPreview.replaceChildren();
     ui.plotRevisionPreview.replaceChildren();
-    [ui.plotGenerateButton, ui.plotAdoptButton, ui.plotRollbackButton, ui.plotDownloadButton, ui.plotResumeButton]
+    [ui.plotAdoptButton, ui.plotRollbackButton, ui.plotDownloadButton, ui.plotResumeButton]
       .forEach((button) => button.classList.add("hidden"));
-    status("正在分析角色状态、场景依赖和后续剧情……");
+    status("正在从剧本中定位人物和起始场景，推演后续影响……");
     try {
       plan = await api("plan", request);
       renderPlan();
-      status(plan.unresolved_questions.length ? "请处理计划中的待确认事项，再重新预览。" : ready() ? "计划已保存。核对初始事实与影响范围后生成候选版本。" : "计划已保存。请先修正原稿账本或本次事件的前提。");
-      if (yamlOutput.value !== baseYaml) status("剧本在规划期间已变化，请重新预览计划。", true);
-      if (plannedForm !== formSignature()) {
-        ui.plotGenerateButton.classList.add("hidden");
-        status("修改要求在规划期间已变化，请重新预览计划。", true);
-      }
-    } catch (error) { status(error.message, true); }
+      status(blocker() ? "计划已生成，请先处理下方提示。" : "计划已生成。核对详情后，勾选确认框并生成候选。");
+      reveal(plan.dependency_issues?.length ? ui.plotRepairs : ui.plotPlanCard);
+    } catch (error) {
+      status(`预览失败，尚未生成计划。${error.message}`, true);
+      reveal(ui.plotStatus);
+    }
     finally { busy = false; buttons(); }
   }
 
@@ -348,17 +475,21 @@
   }
 
   async function generate() {
-    if (!plan) return;
-    if (plannedForm !== formSignature()) return status("修改要求已变化，请重新预览计划。", true);
-    if (!logicConfirmed || logicDirty || !ready()) return status("请先校验账本并确认初始事实。", true);
+    if (busy || !plan || jobId) return;
+    if (blocker() || !ui.plotConfirm.checked) return buttons();
     busy = true; buttons();
     try {
-      const job = await api("jobs", { plan_id: plan.plan_id, yaml_text: yamlOutput.value, confirm_logic: logicConfirmed });
+      const job = await api("jobs", { plan_id: plan.plan_id, yaml_text: yamlOutput.value, confirm_logic: ui.plotConfirm.checked });
       jobId = job.job_id;
       try { localStorage.setItem(storageKey, JSON.stringify({ jobId, planId: plan.plan_id })); } catch { /* storage optional */ }
-      ui.plotGenerateButton.classList.add("hidden");
+      showStep(2);
+      status("正在生成候选版本，原稿保持不变。");
+      reveal(ui.plotStatus);
       await poll(jobId);
-    } catch (error) { status(`${error.message} 可用“恢复上次剧情任务”重新连接。`, true); }
+    } catch (error) {
+      status(jobId ? `${error.message} 可用“恢复上次剧情任务”重新连接。` : error.message, true);
+      reveal(ui.plotStatus);
+    }
     finally { busy = false; buttons(); }
   }
 
@@ -373,19 +504,14 @@
       baseYaml = data.base_yaml;
       // Explicit recovery may restore an empty workbench; existing edits are kept for hash checking.
       if (!yamlOutput.value.trim()) showScreenplay(data.base_screenplay, data.base_yaml);
-      refreshChoices();
       ui.plotInstruction.value = plan.change.instruction;
-      ui.plotCharacter.value = plan.change.character_id;
-      ui.plotOperation.value = plan.change.operation;
-      for (const [key, id] of Object.entries(fields)) ui[id].value = plan.change[key] || "";
-      eventFields();
-      ui.plotScene.value = plan.change.effective_scene_id;
       ui.plotMaxCalls.value = plan.max_calls;
       ui.plotTimeout.value = plan.timeout_seconds;
       plannedForm = formSignature();
-      renderPlan();
-      ui.plotGenerateButton.classList.add("hidden");
+      revision = null;
       jobId = saved.jobId;
+      ui.plotResumeButton.classList.add("hidden");
+      showStep(2);
       await poll(jobId);
     } catch (error) { status(error.message, true); }
     finally { busy = false; buttons(); }
@@ -406,9 +532,21 @@
     finally { busy = false; buttons(); }
   }
 
+  ui.plotConfirm.addEventListener("change", buttons);
+  function invalidatePreview() {
+    if (!busy && !plan && ui.plotStatus.classList.contains("plot-error")) {
+      status("修改描述后，点击「预览修改计划」重新分析。");
+    }
+    if (plan && !jobId) {
+      buttons();
+      status(blocker() ? "计划暂不可用，请查看下方提示。" : "请核对计划后确认生成。");
+    }
+  }
+  for (const id of ["plotInstruction", "plotMaxCalls", "plotTimeout"]) {
+    ui[id].addEventListener("input", invalidatePreview);
+  }
+  yamlOutput.addEventListener("input", invalidatePreview);
   ui.plotPlanButton.addEventListener("click", preview);
-  ui.plotOperation.addEventListener("change", eventFields);
-  eventFields();
   ui.plotGenerateButton.addEventListener("click", generate);
   ui.plotRestoreButton.addEventListener("click", restore);
   ui.plotResumeButton.addEventListener("click", async () => {

@@ -7,6 +7,12 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "src" / "story2script" / "sta
 _CSS_COMMENT_PATTERN = re.compile(r"/\*.*?\*/", re.DOTALL)
 
 
+def workbench_script() -> str:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    files = re.findall(r'<script src="/static/([\w.-]+[.]js)"></script>', html)
+    return "\n".join((STATIC_DIR / name).read_text(encoding="utf-8") for name in files)
+
+
 def strip_css_comments(css: str) -> str:
     """去掉 /* … */ 注释后再做断言。
 
@@ -20,8 +26,24 @@ def test_plot_simulation_and_revision_have_independent_controls() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     ids = re.findall(r'\bid="([^"]+)"', html)
     assert len(ids) == len(set(ids))
-    for prefix in ("plot", "simulation"):
-        assert {prefix + name for name in ("Scene", "Character", "Operation")} <= set(ids)
+    assert {"simulationScene", "simulationCharacter", "simulationOperation"} <= set(ids)
+    assert "plotInstruction" in ids
+    assert not {"plotScene", "plotCharacter", "plotOperation", "plotEventFields"} & set(ids)
+    script = (STATIC_DIR / "plot.js").read_text(encoding="utf-8")
+    request = script.split("const request = {", 1)[1].split("};", 1)[0]
+    assert "instruction:" in request
+    for key in ("character_id:", "operation:", "scene_id:", "currentSceneId", "eventParameters"):
+        assert key not in request
+
+
+def test_plot_confirmation_and_generation_share_one_card_outside_long_details() -> None:
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    card = html.split('id="plotPlanCard"', 1)[1].split("</section>", 1)[0]
+    details, actions = card.split("</details>", 1)
+    assert 'id="plotPlanPreview"' in details
+    assert 'id="plotBlocker"' in actions
+    assert actions.index('id="plotConfirm"') < actions.index('id="plotGenerateButton"')
+    assert 'id="plotAdoptButton"' not in card
 
 
 def test_workbench_exposes_full_conversion_mode_selector() -> None:
@@ -33,7 +55,7 @@ def test_workbench_exposes_full_conversion_mode_selector() -> None:
 
 
 def test_workbench_sends_selected_full_conversion_mode() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'const convertModeInput = document.querySelector("#convertModeInput");' in script
     assert "mode: convertModeInput.value" in script
@@ -50,7 +72,7 @@ def test_workbench_exposes_conversion_progress() -> None:
 
 
 def test_workbench_uses_conversion_job_progress_api() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'fetch("/api/convert/jobs"' in script
     assert "fetch(`/api/convert/jobs/${jobId}`)" in script
@@ -67,13 +89,22 @@ def test_workbench_exposes_screenplay_preview_toggle() -> None:
 
 
 def test_workbench_renders_structured_screenplay_preview() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert "function renderScreenplay(" in script
     assert "function setScriptView(" in script
     assert "showScreenplay(data.screenplay, data.yaml_text)" in script
     assert "line-dialogue" in script
     assert "line-action" in script
+
+
+def test_workbench_accepts_a_custom_form_and_goal():
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    script = workbench_script()
+    assert 'id="customFormInput"' in html and 'id="creativeGoalInput"' in html
+    assert 'id="creativeTemplate"' not in html and 'id="creativePacing"' not in html
+    assert "adaptationTypeInput.value || customFormInput.value.trim()" in script
+    assert "creative_goal: creativeGoalInput.value.trim()" in script
 
 
 def test_workbench_exposes_novel_file_import() -> None:
@@ -94,7 +125,7 @@ def test_workbench_exposes_chapter_view() -> None:
 
 
 def test_workbench_chapter_detection_skips_empty_toc_headings() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
     parser = (STATIC_DIR / "chapter_parser.js").read_text(encoding="utf-8")
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
@@ -109,7 +140,7 @@ def test_workbench_chapter_detection_skips_empty_toc_headings() -> None:
 
 def test_workbench_rewrite_selects_character_by_name() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     # 「按名字指定角色」的能力没有消失，而是从下拉框搬进了对话：用户直接写名字，
     # 服务端按 name 精确匹配回 id（见 test_scene_chat.py 的解析测试），
@@ -120,7 +151,7 @@ def test_workbench_rewrite_selects_character_by_name() -> None:
 
 
 def test_workbench_reads_imported_novel_file() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'const novelFileInput = document.querySelector("#novelFileInput");' in script
     assert "new FileReader()" in script
@@ -154,11 +185,11 @@ def test_workbench_exposes_agent_panel() -> None:
 
 
 def test_workbench_runs_agent_via_job_api() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'fetch("/api/agent/runs"' in script
     assert 'fetch("/api/agent/route"' in script
-    assert script.count("budget: taskBudget()") == 2
+    assert script.count("budget: taskBudget()") == 1
     assert "usage.estimated_calls" in script and "plot.affected_scene_ids" in script
     assert "fetch(`/api/agent/runs/${jobId}`)" in script
     assert "async function waitForAgentRun(" in script
@@ -168,7 +199,7 @@ def test_workbench_runs_agent_via_job_api() -> None:
 
 
 def test_workbench_agent_sessions_flow() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'fetch("/api/agent/sessions")' in script
     assert "fetch(`/api/agent/sessions/${sessionId}`)" in script
@@ -185,7 +216,7 @@ def test_workbench_exposes_metrics_panel() -> None:
 
 
 def test_workbench_fetches_metrics_api() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'fetch("/api/metrics")' in script
     assert "function renderMetricsSection(" in script
@@ -193,60 +224,46 @@ def test_workbench_fetches_metrics_api() -> None:
 
 
 def test_workbench_metrics_panel_shows_cache_hits() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert "缓存命中" in script
     assert "row.cache_hits" in script
 
 
 def test_workbench_shows_security_warnings() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert "data.security_warnings" in script
     assert "疑似提示注入" in script
 
 
-def test_workbench_exposes_team_panel() -> None:
+def test_single_form_routes_to_team_with_the_same_evidence_and_limits() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-
-    assert "多智能体协作" in html
-    assert 'id="teamGoalInput"' in html
-    assert 'id="teamModeInput"' in html
-    assert 'id="teamThresholdInput"' in html
-    assert 'id="teamMaxRoundsInput"' in html
-    assert 'id="teamSaveSessionInput"' in html
-    assert 'id="runTeamButton"' in html
-    assert 'id="listTeamSessionsButton"' in html
-    assert 'id="teamProgress"' in html
-    assert 'id="teamSummary"' in html
-    assert 'id="teamFindings"' in html
-    assert 'id="teamTrace"' in html
-    assert 'id="teamMessages"' in html
-    assert 'id="teamSessions"' in html
-
-
-def test_workbench_runs_team_via_job_api() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
-
-    assert 'fetch("/api/agent/teams/runs"' in script
-    assert "fetch(`/api/agent/teams/runs/${jobId}`)" in script
+    script = workbench_script()
+    assert '<option value="team">' in html
+    for key in ("teamMaxRoundsInput", "teamFindings", "teamMessages", "agentUseNovel"):
+        assert f'id="{key}"' in html
+    assert 'id="runTeamButton"' not in html
+    assert '"/api/agent/teams/runs"' not in script
     assert 'fetch("/api/agent/teams/sessions")' in script
-    assert "async function waitForTeamRun(" in script
-    assert "function setTeamProgress(" in script
-    assert "function applyTeamRunResponse(" in script
-    assert "runTeamButton.addEventListener" in script
-    assert "listTeamSessionsButton.addEventListener" in script
+    payload = script.split("function agentRunPayload(")[1].split("async function")[0]
+    assert 'novel_text:' in payload and "novelInput.value.trim()" in payload
+    assert "max_rounds:" in payload and "max_steps_per_agent:" in payload
+    assert "budget: taskBudget()" in payload
+    assert "novel_text: execute &&" in payload
+    assert "JSON.stringify(agentRunPayload(false))" in script
+    assert "renderTeamMessages(data.result.messages || [])" in script
+    assert "renderTeamFindings(data.continuity_findings || [])" in script
 
 
 def test_workbench_renders_role_tagged_team_trace() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
-    # 协作时间线复用单体 Agent 的步骤渲染，靠 container 参数与 role 标签区分
+    # 一个结果容器按步骤标注角色。
     assert "function renderAgentTrace(trace, container = agentTrace)" in script
     assert "renderPlanningSummary(agentSummary, result)" in script
-    assert "renderPlanningSummary(teamSummary, result)" in script
     assert "verdict.missing_objectives" in script
-    assert "renderAgentTrace(data.result.trace, teamTrace)" in script
+    assert "renderAgentTrace(data.result.trace)" in script
     assert "agent-step-role" in script
     assert "function renderTeamFindings(" in script
     assert "function renderTeamMessages(" in script
@@ -257,7 +274,10 @@ def test_workbench_exposes_view_navigation() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
 
     assert 'id="viewWorkbenchButton"' in html
-    assert 'id="viewAgentsButton"' in html
+    assert html.count("data-home=") == 4
+    assert html.count("data-group=") == 3
+    for key in ("viewStudioButton", "viewGraphButton", "viewJobsButton", "viewAgentsButton"):
+        assert f'id="{key}"' in html
     assert 'id="viewMetricsButton"' in html
     assert 'id="viewWorkbench"' in html
     assert 'id="viewAgents"' in html
@@ -265,18 +285,18 @@ def test_workbench_exposes_view_navigation() -> None:
 
 
 def test_workbench_switches_views() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert "function setActiveView(" in script
     assert 'viewWorkbenchButton.addEventListener' in script
-    assert 'viewAgentsButton.addEventListener' in script
+    assert 'button.dataset.home' in script
     assert 'viewMetricsButton.addEventListener' in script
     # 转换时切回工作台，让进度条与结果在同一视野
     assert 'setActiveView("workbench")' in script
 
 
 def test_workbench_streams_scenes_over_sse() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert "async function streamConversionJob(" in script
     assert "/events" in script
@@ -290,7 +310,7 @@ def test_workbench_streams_scenes_over_sse() -> None:
 
 
 def test_workbench_renders_streamed_scenes_incrementally() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     # renderScreenplay 原来开头就 innerHTML = "" 全量重绘，追加一场要重画全部
     assert "function renderScreenplayHeader(" in script
@@ -302,7 +322,7 @@ def test_workbench_renders_streamed_scenes_incrementally() -> None:
 
 
 def test_workbench_keeps_polling_as_stream_fallback() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     # SSE 连不上就退回 1Hz 轮询，转换本身不受影响
     assert "await waitForConversionJob(jobId)" in script
@@ -332,7 +352,7 @@ def test_scene_chat_replaces_preset_rewrite_buttons() -> None:
 
 
 def test_workbench_sends_chat_rewrite_requests() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'fetch("/api/scenes/chat"' in script
     assert "function renderChatMessages(" in script
@@ -360,7 +380,7 @@ def test_workbench_exposes_provider_view() -> None:
 
 def test_provider_view_never_prefills_secret() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     # 密钥框必须是 password 类型，且绝不回填遮罩值——回填了用户一保存就会把
     # "••••1234" 当成真密钥写进配置。
@@ -371,7 +391,7 @@ def test_provider_view_never_prefills_secret() -> None:
 
 
 def test_provider_view_switches_and_saves() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'fetch("/api/providers"' in script or '"/api/providers"' in script
     assert '"/api/providers/activate"' in script
@@ -396,7 +416,7 @@ def test_workbench_exposes_profiles_view() -> None:
 
 
 def test_workbench_switches_to_profiles_after_analysis() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     # 触发按钮留在小说面板（它读 novelInput），结果在人物小传视图：分析完要把用户带过去
     assert 'viewProfilesButton.addEventListener' in script
@@ -455,7 +475,7 @@ def test_workbench_status_bar_is_global() -> None:
 
 def test_workbench_shows_screenplay_status_in_agents_view() -> None:
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert 'id="screenplayStatusText"' in html
     assert 'id="backToWorkbenchButton"' in html
@@ -473,7 +493,7 @@ def test_workbench_explains_review_scoring_rules() -> None:
 
 
 def test_workbench_renders_review_score_detail() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     assert "function renderReviewDetail(" in script
     assert "renderReviewDetail(scene.id)" in script
@@ -486,7 +506,7 @@ def test_workbench_renders_review_score_detail() -> None:
 
 
 def test_team_trace_appends_into_its_own_container() -> None:
-    script = (STATIC_DIR / "app.js").read_text(encoding="utf-8")
+    script = workbench_script()
 
     # 此前写死 agentTrace.appendChild，导致协作时间线渲染进了改编 Agent 面板
     assert "container.appendChild(item)" in script

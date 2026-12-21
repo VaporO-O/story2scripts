@@ -15,15 +15,6 @@ from fastapi.staticfiles import StaticFiles
 from .api_models import ChapterPreviewItem
 from .api_models import ChapterPreviewRequest
 from .api_models import ChapterPreviewResponse
-from .api_models import AgentJobStartResponse
-from .api_models import AgentJobStatusResponse
-from .api_models import AgentRunRequest
-from .agent import choose_route
-from .agent.models import RouteDecision
-from .agent.plot import PlotAnalysis, run_plot_analysis
-from .api_models import PlotExtractionRequest, PlotSimulationRequest
-from .api_models import AgentSessionDetailResponse
-from .api_models import AgentSessionListResponse
 from .api_models import CharacterProfileRequest
 from .api_models import CharacterProfileResponse
 from .api_models import ConvertRequest
@@ -44,32 +35,22 @@ from .api_models import ProviderSaveRequest
 from .api_models import ProviderTestResponse
 from .api_models import ReviewReportMergeRequest
 from .api_models import ReviewReportMergeResponse
-from .api_models import RagQueryRequest
-from .api_models import RagQueryResponse
-from .api_models import StoryQuestionRequest, StoryQuestionResponse
 from .api_models import SceneChatRequest
 from .api_models import SceneChatResponse
 from .api_models import SceneReviewRequest
 from .api_models import SceneReviewResponse
 from .api_models import SceneRewriteRequest
 from .api_models import SceneRewriteResponse
-from .api_models import TeamJobStartResponse
-from .api_models import TeamJobStatusResponse
-from .api_models import TeamRunRequest
 from .api_models import ValidateYamlRequest
 from .api_models import ValidateYamlResponse
 from .character_profiles_ai import get_character_profiler
-from .agent import AgentSessionStore
-from .agent_jobs import agent_jobs
 from .conversion_jobs import conversion_jobs
 from .job_store import list_jobs as list_recent_jobs
-from .team_jobs import team_jobs
 from .metrics import metrics
 from .converter import get_converter
 from .examples import load_example_novel
 from .novel_import import import_novel_content
 from .parser import parse_chapters
-from .rag import build_story_knowledge
 from .scene_review import merge_human_verdicts
 from .scene_review import review_and_improve
 from .scene_review import review_scenes_report
@@ -85,13 +66,13 @@ from .security import (
     screen_novel_text,
 )
 from .story_state import extract_global_story_state
-from .story_qa import answer_story_question
 from .yaml_export import screenplay_from_yaml
 from .yaml_export import screenplay_to_yaml
 from .plot_api import router as plot_router
 from .studio_api import router as studio_router
 from .rag_api import router as rag_router
-from .creative_templates import configure_converter, finish_conversion
+from .agent_api import router as agent_router
+from .creative_templates import configure_converter
 from .redis_runtime import redis_enabled, RedisUnavailable
 
 
@@ -106,6 +87,7 @@ app = FastAPI(
 app.include_router(plot_router)
 app.include_router(studio_router)
 app.include_router(rag_router)
+app.include_router(agent_router)
 
 
 @app.exception_handler(JobStorageError)
@@ -344,12 +326,12 @@ def _convert_novel_impl(request: ConvertRequest) -> ConvertResponse:
             title=request.title,
             genre=request.genre,
             adaptation_type=request.adaptation_type,
+            creative_goal=request.creative_goal,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     review_report = None
-    finish_conversion(screenplay, request.creative_brief, converter.mode)
     if request.enable_review:
         try:
             screenplay, review_report = review_and_improve(screenplay, mode=converter.mode)
@@ -495,112 +477,6 @@ def list_all_jobs(limit: int = 50) -> JobListResponse:
     return JobListResponse(jobs=list_recent_jobs(limit=limit))
 
 
-@app.post("/api/agent/plot/extract", response_model=PlotAnalysis)
-def extract_plot(request: PlotExtractionRequest) -> PlotAnalysis:
-    """Extract cited events and replay the current draft without persisting it."""
-    try:
-        script = screenplay_from_yaml(request.yaml_text)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail=f"YAML 校验失败：{exc}") from exc
-    return run_plot_analysis(script, plot_mode=request.plot_mode, budget=request.budget)
-
-
-@app.post("/api/agent/plot/simulate")
-def simulate_plot(request: PlotSimulationRequest) -> dict:
-    try:
-        script = screenplay_from_yaml(request.yaml_text)
-        return run_plot_analysis(script, change=request.change.model_dump(),
-                                 plot_mode=request.plot_mode, budget=request.budget)
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-
-@app.post("/api/agent/route", response_model=RouteDecision)
-def preview_agent_route(request: AgentRunRequest) -> RouteDecision:
-    try:
-        return choose_route(
-            screenplay_from_yaml(request.yaml_text), request.goal, mode=request.mode,
-            strategy=request.strategy if "strategy" in request.model_fields_set else "auto",
-            threshold=request.threshold, budget=request.budget, plot_mode=request.plot_mode,
-        )
-    except Exception as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-
-
-@app.post("/api/agent/runs", response_model=AgentJobStartResponse)
-def start_agent_run(
-    request: AgentRunRequest, idempotency_key: str = Header(default="")
-) -> AgentJobStartResponse:
-    snapshot = agent_jobs.create(request, idempotency_key=idempotency_key)
-    return AgentJobStartResponse(
-        job_id=snapshot.job_id,
-        status=snapshot.status,
-        progress=snapshot.progress,
-        stage=snapshot.stage,
-        message=snapshot.message,
-    )
-
-
-@app.get("/api/agent/runs/{job_id}", response_model=AgentJobStatusResponse)
-def get_agent_run(job_id: str) -> AgentJobStatusResponse:
-    if not agent_jobs.has_job(job_id):
-        raise HTTPException(status_code=404, detail="Agent 任务不存在。")
-    return agent_jobs.snapshot(job_id)
-
-
-@app.post("/api/agent/runs/{job_id}/cancel", response_model=AgentJobStatusResponse)
-def cancel_agent_run(job_id: str) -> AgentJobStatusResponse:
-    if not agent_jobs.has_job(job_id):
-        raise HTTPException(status_code=404, detail="Agent 任务不存在。")
-    try:
-        agent_jobs.cancel(job_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return agent_jobs.snapshot(job_id)
-
-
-@app.get("/api/agent/sessions", response_model=AgentSessionListResponse)
-async def list_agent_sessions() -> AgentSessionListResponse:
-    return AgentSessionListResponse(sessions=AgentSessionStore().list_sessions())
-
-
-@app.post("/api/agent/teams/runs", response_model=TeamJobStartResponse)
-def start_team_run(
-    request: TeamRunRequest, idempotency_key: str = Header(default="")
-) -> TeamJobStartResponse:
-    snapshot = team_jobs.create(request, idempotency_key=idempotency_key)
-    return TeamJobStartResponse(
-        job_id=snapshot.job_id,
-        status=snapshot.status,
-        progress=snapshot.progress,
-        stage=snapshot.stage,
-        message=snapshot.message,
-    )
-
-
-@app.get("/api/agent/teams/runs/{job_id}", response_model=TeamJobStatusResponse)
-def get_team_run(job_id: str) -> TeamJobStatusResponse:
-    if not team_jobs.has_job(job_id):
-        raise HTTPException(status_code=404, detail="协作任务不存在。")
-    return team_jobs.snapshot(job_id)
-
-
-@app.post("/api/agent/teams/runs/{job_id}/cancel", response_model=TeamJobStatusResponse)
-def cancel_team_run(job_id: str) -> TeamJobStatusResponse:
-    if not team_jobs.has_job(job_id):
-        raise HTTPException(status_code=404, detail="协作任务不存在。")
-    try:
-        team_jobs.cancel(job_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return team_jobs.snapshot(job_id)
-
-
-@app.get("/api/agent/teams/sessions", response_model=AgentSessionListResponse)
-async def list_team_sessions() -> AgentSessionListResponse:
-    return AgentSessionListResponse(sessions=AgentSessionStore().list_team_sessions())
-
-
 @app.get("/api/metrics", response_model=MetricsSummaryResponse)
 async def get_metrics_summary() -> MetricsSummaryResponse:
     return MetricsSummaryResponse(**metrics.summary())
@@ -698,62 +574,6 @@ async def test_provider_profile(request: ProviderNameRequest) -> ProviderTestRes
 
     ok, message, model, duration_ms = await anyio.to_thread.run_sync(_probe)
     return ProviderTestResponse(ok=ok, message=message, model=model, duration_ms=duration_ms)
-
-
-@app.post("/api/rag/query", response_model=RagQueryResponse)
-def query_story_knowledge(request: RagQueryRequest) -> RagQueryResponse:
-    try:
-        chapters = parse_chapters(request.novel_text)
-        if request.before_chapter and request.before_chapter > len(chapters) + 1:
-            raise ValueError("前文范围超出小说章节。")
-        knowledge = build_story_knowledge(
-            chapters,
-            extract_global_story_state(chapters),
-            mode=request.mode,
-            retrieval=request.retrieval,
-        )
-        hits = knowledge.search(
-            request.query,
-            top_k=request.top_k,
-            before_chapter=request.before_chapter,
-            rerank=request.rerank,
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=f"RAG 查询失败：{exc}") from exc
-
-    return RagQueryResponse(retriever=knowledge.retriever_kind, stats=knowledge.stats(), hits=hits)
-
-
-@app.post("/api/rag/answer", response_model=StoryQuestionResponse)
-async def answer_novel_question(request: StoryQuestionRequest) -> StoryQuestionResponse:
-    try:
-        result = await anyio.to_thread.run_sync(
-            lambda: answer_story_question(**request.model_dump())
-        )
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=422, detail=f"故事问答失败：{redact_secrets(str(exc))}"
-        ) from exc
-    return StoryQuestionResponse(**result)
-
-
-@app.get("/api/agent/sessions/{session_id}", response_model=AgentSessionDetailResponse)
-async def get_agent_session(session_id: str) -> AgentSessionDetailResponse:
-    try:
-        store = AgentSessionStore()
-        data = store.load_team(session_id) if session_id.startswith("mag-") else store.load(session_id)
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    return AgentSessionDetailResponse(
-        session_id=data["session_id"],
-        saved_at=data["saved_at"],
-        goal=data["goal"],
-        status=data["status"],
-        result=data["result"],
-        screenplay=data["screenplay"],
-        yaml_text=screenplay_to_yaml(data["screenplay"]),
-        report=data["report"],
-    )
 
 
 @app.post("/api/yaml/validate", response_model=ValidateYamlResponse)

@@ -29,7 +29,8 @@ events from leaking into continuity decisions.
 novel_id or novel_text
 title
 genre
-adaptation_type = 短剧 | 影视剧 | 舞台剧 | 广播剧 | 分镜脚本
+adaptation_type = preset or custom form name (1–80 characters, default 影视剧)
+creative_goal = optional writing goal (up to 3000 characters)
 mode = demo | ai
 enable_review = false | true
 ```

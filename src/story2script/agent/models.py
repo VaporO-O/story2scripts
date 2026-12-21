@@ -92,6 +92,7 @@ class RouteDecision(BaseModel):
 
 
 class PlanningResult(BaseModel):
+    memory_update: dict | None = None
     routing: RouteDecision | None = None
     usage: UsageReport | None = None
     plot: PlotAnalysis | None = None

@@ -8,7 +8,7 @@ RUN python -m venv "${VIRTUAL_ENV}"
 WORKDIR /build
 COPY pyproject.toml README.md ./
 COPY src ./src
-RUN pip install --no-cache-dir .
+RUN pip install --no-cache-dir ".[word,vectors]"
 
 
 FROM python:3.12-slim AS runtime

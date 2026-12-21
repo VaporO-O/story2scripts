@@ -18,6 +18,7 @@ from ..runtime_budget import BudgetExceeded, BudgetLimits, RunBudget
 from .event_benchmark import DIRECT_PROMPT, event_metrics, predict, ratio, score_events
 from .independent_verifier import audit_task
 from .novel_cases import DEFAULT_DATASET, build_script, extraction_script, load_cases
+from .reporting import write_pair
 from .runner import _evaluation_environment, _git_commit
 from .statistics import summarize_values
 
@@ -204,10 +205,6 @@ def summarize(rows):
 
 
 def write_report(prefix, report):
-    prefix.parent.mkdir(parents=True, exist_ok=True)
-    temp = prefix.with_name(prefix.name + ".json.tmp")
-    temp.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(str(prefix) + ".json")
     lines = [
         "# Story2Script · 《低智商犯罪》Benchmark",
         "",
@@ -255,7 +252,7 @@ def write_report(prefix, report):
                 )
             detail = r.get("error_type") or r.get("stopped_by") or issues
             lines.append(f"- {r['case']} / {r['variant']} #{r['repeat']} · {r['status']} {detail}")
-    Path(str(prefix) + ".md").write_text("\n".join(lines) + "\n", encoding="utf8")
+    write_pair(Path(str(prefix) + ".json"),report,"\n".join(lines))
 
 
 def run_benchmark(args, client):
@@ -361,7 +358,8 @@ def run_benchmark(args, client):
 
 def benchmark_cli(args):
     try:
-        connection = httpx.Client() if args.mode == "ai" and not args.dry_run else nullcontext()
+        # Use the provider's AI_TIMEOUT_SECONDS instead of HTTPX's 5s default.
+        connection = LLMClient().client if args.mode == "ai" and not args.dry_run else nullcontext()
         with _evaluation_environment(args.mode, 0.3, False), connection as client:
             report = run_benchmark(args, client)
     except (ValueError, OSError) as exc:

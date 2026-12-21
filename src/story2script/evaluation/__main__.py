@@ -17,6 +17,21 @@ def _parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
     from .benchmark import add_parser
     add_parser(subparsers)
+    plot = subparsers.add_parser("plot-context", help="《低智商犯罪》剧情改写多窗口离线回放")
+    plot.add_argument("--output", type=Path, default=Path("reports/plot-context.json"))
+    context = subparsers.add_parser("long-context", help="《低智商犯罪》长上下文对照")
+    context.add_argument("--novel", type=Path)
+    context.add_argument("--mode", choices=("demo", "ai"), default="demo")
+    context.add_argument("--repeats", type=int, default=1)
+    context.add_argument("--dry-run", action="store_true")
+    context.add_argument("--resume", action="store_true")
+    context.add_argument(
+        "--retry-transient", action="store_true", help="续跑时补一次网络或临时服务故障，保留原尝试"
+    )
+    context.add_argument("--input-cost-per-million", type=float)
+    context.add_argument("--output-cost-per-million", type=float)
+    context.add_argument("--workers", type=int, default=4)
+    context.add_argument("--output", type=Path, default=Path("evals/reports/long-context"))
     run = subparsers.add_parser("run", help="运行评测并生成 JSON/Markdown 报告")
     run.add_argument("--dataset", action="append", required=True, help="数据集 JSON，可重复")
     run.add_argument("--mode", choices=("demo", "ai"), default="demo")
@@ -78,6 +93,12 @@ def _parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "plot-context":
+        from .plot_context import run
+        return run(args.output)
+    if args.command == "long-context":
+        from .long_context import run
+        return run(args)
     if args.command == "benchmark":
         from .benchmark import benchmark_cli
         return benchmark_cli(args)

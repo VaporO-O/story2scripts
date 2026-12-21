@@ -21,8 +21,11 @@ class AgentJobStore(DurableJobStore):
     complete_stage = "执行完成"
     fail_stage = "执行失败"
 
+    def _execution_request(self, job_id: str) -> AgentRunRequest:
+        return self._request_for(job_id)
+
     def _run(self, job_id: str) -> None:
-        request = self._request_for(job_id)
+        request = self._execution_request(job_id)
         reached_run = False
         try:
             self._update(job_id, progress=5, stage="安全检查")
@@ -47,15 +50,23 @@ class AgentJobStore(DurableJobStore):
 
             reached_run = True
             outcome = run_task(
-                screenplay, request.goal, mode=request.mode, threshold=request.threshold,
-                strategy=request.strategy, max_steps=request.max_steps, plot_mode=request.plot_mode,
-                max_rounds=request.max_rounds, max_steps_per_agent=request.max_steps_per_agent,
-                budget=request.budget, novel_text=request.novel_text, progress_cb=progress_cb,
+                screenplay,
+                request.goal,
+                mode=request.mode,
+                threshold=request.threshold,
+                strategy=request.strategy,
+                max_steps=request.max_steps,
+                plot_mode=request.plot_mode,
+                max_rounds=request.max_rounds,
+                max_steps_per_agent=request.max_steps_per_agent,
+                budget=request.budget,
+                novel_text=request.novel_text,
+                progress_cb=progress_cb,
                 session_store=AgentSessionStore() if request.save_session else None,
             )
 
             self._update(job_id, progress=95, stage="导出结果", message="正在导出剧本与轨迹。")
-            result = AgentRunResponse(
+            result = self.result_model(
                 result=outcome.result,
                 screenplay=outcome.screenplay,
                 yaml_text=screenplay_to_yaml(outcome.screenplay),
@@ -63,24 +74,20 @@ class AgentJobStore(DurableJobStore):
                 continuity_findings=getattr(outcome, "continuity_findings", []),
             )
             self._complete(job_id, result)
-        except ValueError as exc:
-            self._fail(job_id, str(exc))
-            if not reached_run:
-                self._record_pre_run_failure(request.mode, str(exc))
         except Exception as exc:
-            self._fail(job_id, f"Agent 任务失败：{exc}")
+            error = str(exc) if isinstance(exc, ValueError) else f"Agent 任务失败：{exc}"
+            self._fail(job_id, error)
             if not reached_run:
-                self._record_pre_run_failure(request.mode, f"Agent 任务失败：{exc}")
+                self._record_pre_run_failure(request.mode, error)
 
     def _complete_message(self, result: AgentRunResponse) -> str:
         return result.result.message or "Agent 执行完成。"
 
-    @staticmethod
-    def _record_pre_run_failure(mode: str, error: str) -> None:
+    def _record_pre_run_failure(self, mode: str, error: str) -> None:
         # Agent 循环内的成败（含异常）由 AdaptationAgent.run 记录；这里只补
         # 没进入循环就失败的任务（YAML 解析失败、模式非法），避免漏计。
         metrics.record_task(
-            "agent_run",
+            self.kind,
             mode=mode,
             ok=False,
             error=error,

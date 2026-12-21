@@ -29,6 +29,12 @@ def sections(script):
         yield "scene", scene
 
 
+def _creative_label(brief):
+    if brief.template_id == "auto":
+        return f"创作方案：{brief.name} · {brief.tone}"
+    return f"风格：{brief.name} v{brief.template_version}"
+
+
 def script_txt(script, appendix=True):
     names = {c.id: c.name for c in script.characters}
     out = [
@@ -39,8 +45,8 @@ def script_txt(script, appendix=True):
         f"版本 {screenplay_hash(script)[:12]}",
         "",
     ]
-    if script.creative_brief:
-        out += [f"风格：{script.creative_brief.name} v{script.creative_brief.template_version}", ""]
+    if script.creative_brief and script.creative_brief.template_id != "goal":
+        out += [_creative_label(script.creative_brief), ""]
     for kind, item in sections(script):
         if kind == "group":
             out += [item, ""]
@@ -69,7 +75,9 @@ def script_txt(script, appendix=True):
 def script_html(script, appendix=True):
     names = {c.id: c.name for c in script.characters}
     parts = [
-        f"<h1>{escape(script.title)}</h1><p>{escape(script.logline)}</p>",
+        f"<h1>{escape(script.title)}</h1>",
+        f"<p>{escape(script.adaptation_type)} · {escape(script.genre)}</p>",
+        f"<p>{escape(script.logline)}</p>",
         f"<p>{escape(export_status(script))} · 版本 {screenplay_hash(script)[:12]}</p>",
     ]
     for kind, item in sections(script):
@@ -146,10 +154,8 @@ def script_docx(script, appendix=True):
     document.add_paragraph(f"{script.adaptation_type} · {script.genre}\n{script.logline}")
     document.add_paragraph(export_status(script))
     document.add_paragraph(f"版本 {screenplay_hash(script)[:12]}")
-    if script.creative_brief:
-        document.add_paragraph(
-            f"风格 {script.creative_brief.name} v{script.creative_brief.template_version}"
-        )
+    if script.creative_brief and script.creative_brief.template_id != "goal":
+        document.add_paragraph(_creative_label(script.creative_brief))
     names = {c.id: c.name for c in script.characters}
     for kind, item in sections(script):
         if kind == "group":

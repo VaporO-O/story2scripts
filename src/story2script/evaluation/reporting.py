@@ -5,7 +5,30 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .models import EvalReport
+from .models import EvalReport, TokenPricing
+
+
+def estimate_cost(inputs: int, outputs: int, pricing: TokenPricing | None) -> float | None:
+    if pricing is None:
+        return None
+    return round(
+        (inputs * pricing.input_per_million + outputs * pricing.output_per_million) / 1_000_000, 8
+    )
+
+
+def write_json(path: Path, data: dict) -> None:
+    """Do not leave a half-written checkpoint on interruption."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def write_pair(json_path: Path, data: dict, markdown: str) -> tuple[Path, Path]:
+    write_json(json_path, data)
+    md_path = json_path.with_suffix(".md")
+    md_path.write_text(markdown.rstrip() + "\n", encoding="utf-8")
+    return json_path, md_path
 
 
 def _percent(value: object) -> str:
@@ -65,16 +88,25 @@ def render_markdown(report: EvalReport) -> str:
             f"{row['total_tokens']} | {row['total_estimated_cost']} |"
         )
 
-    lines.extend(["", "## Dialogue Diagnostics", "",
-                  "原句归属成功率 = 正确归属 / 全部标注；对白匹配率 = 匹配到原句 / 全部标注。",
-                  "已匹配对白的说话人准确率单独统计。未匹配可能是省略或改写，不能直接判为归属错误。",
-                  "", "| 变体 | 对白匹配率 | 已匹配说话人准确率 | 错配 | 未匹配 |",
-                  "| --- | ---: | ---: | ---: | ---: |"])
+    lines.extend(
+        [
+            "",
+            "## Dialogue Diagnostics",
+            "",
+            "原句归属成功率 = 正确归属 / 全部标注；对白匹配率 = 匹配到原句 / 全部标注。",
+            "已匹配对白的说话人准确率单独统计。未匹配可能是省略或改写，不能直接判为归属错误。",
+            "",
+            "| 变体 | 对白匹配率 | 已匹配说话人准确率 | 错配 | 未匹配 |",
+            "| --- | ---: | ---: | ---: | ---: |",
+        ]
+    )
     for name, row in report.summary["variants"].items():
-        lines.append(f"| {name} | {_percent(row.get('dialogue_quote_coverage'))} | "
-                     f"{_percent(row.get('dialogue_matched_speaker_accuracy'))} | "
-                     f"{row.get('dialogue_wrong_speaker', '-')} | "
-                     f"{row.get('dialogue_unmatched', '-')} |")
+        lines.append(
+            f"| {name} | {_percent(row.get('dialogue_quote_coverage'))} | "
+            f"{_percent(row.get('dialogue_matched_speaker_accuracy'))} | "
+            f"{row.get('dialogue_wrong_speaker', '-')} | "
+            f"{row.get('dialogue_unmatched', '-')} |"
+        )
 
     comparison = report.summary.get("single_vs_multi")
     if comparison:
@@ -158,13 +190,6 @@ def render_markdown(report: EvalReport) -> str:
 def write_reports(
     report: EvalReport, output_dir: str | Path, prefix: str = "demo-latest"
 ) -> tuple[Path, Path]:
-    target = Path(output_dir)
-    target.mkdir(parents=True, exist_ok=True)
-    json_path = target / f"{prefix}.json"
-    markdown_path = target / f"{prefix}.md"
-    json_path.write_text(
-        json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
+    return write_pair(
+        Path(output_dir) / f"{prefix}.json", report.model_dump(mode="json"), render_markdown(report)
     )
-    markdown_path.write_text(render_markdown(report), encoding="utf-8")
-    return json_path, markdown_path

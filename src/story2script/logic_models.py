@@ -1,8 +1,23 @@
 """Finite, typed story logic. No executable code is accepted from a model."""
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationInfo, model_validator
+
+RULE_ID = r"^[a-z][a-z0-9_]{0,63}$"
+
+
+def _model_rule_id(value, info: ValidationInfo):
+    """Only model responses may use the proof label custom:<id> in a rule field."""
+    if info.context and info.context.get("model_response") and isinstance(value, str):
+        name = value.removeprefix("custom:")
+        if re.fullmatch(RULE_ID, name):
+            return name
+    return value
+
+
+RuleReference = Annotated[str, BeforeValidator(_model_rule_id)]
 
 Operation = Literal[
     "death", "exit", "revive", "return", "transfer", "move", "learn", "relationship", "custom"
@@ -88,7 +103,7 @@ class Event(EventArguments):
         "use_item",
         "custom",
     ]
-    custom_rule: str = ""
+    custom_rule: RuleReference = ""
     bindings: dict[str, str] = Field(default_factory=dict)
     evidence: list[Evidence] = Field(default_factory=list)
 
@@ -121,7 +136,7 @@ class CustomProperty(LogicModel):
 
 
 class CustomRule(LogicModel):
-    id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    id: Annotated[str, Field(pattern=RULE_ID), BeforeValidator(_model_rule_id)]
     name: str = Field(min_length=1, max_length=100)
     description: str = Field(min_length=1, max_length=2000)
     # actor is an implicit character parameter, always bound from Event.actor.

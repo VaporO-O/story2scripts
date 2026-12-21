@@ -19,13 +19,21 @@ alive=true 且 available=false。转交需双方可行动、交出者持有物�
 等必要前提，但不能替代核心规则。使用某条线索做判断的 act 必须带 knows 前提。
 """
 
-CUSTOM_EVENT_PROTOCOL = """
+CUSTOM_RULE_IDS = (
+    "规则 id 和事件 custom_rule 必须使用同一个小写英文标识符（如 change_identity），"
+    "以字母开头，仅含 a-z、0-9、下划线，最多 64 字符，不带 custom: 前缀。"
+    "自定义状态 id 和对应 predicate 必须带 custom: 前缀（如 custom:identity）。"
+)
+
+CUSTOM_EVENT_PROTOCOL = (
+    CUSTOM_RULE_IDS
+    + """
 用户选择 custom 时，按自然语言要求生成可审阅规则，不要求用户写 JSON。
-logic.custom_properties 声明额外状态：id=custom:英文小写名、中文 name、subject_kind、
+custom_properties 声明额外状态：id=custom:英文小写名、中文 name、subject_kind、
 target_kind（无关系对象为空）、有限 values；symmetric=true 表示双向关系。
 usable_values 非空时，角色只有这些状态才能行动，物品只有这些状态才能使用/转交/读取线索；
 状态未知也阻止行动，必须诚实列出相关初始事实或假设。没有此限制就留空。
-logic.custom_rules 包含 id、name、description、parameters（参数名→实体类型）；actor 是隐式角色参数。
+custom_rules 包含 id、name、description、parameters（参数名→实体类型）；actor 是隐式角色参数。
 active_roles 指定需要可行动的角色参数，默认 [actor]。病人、被释放者可以被动参与，但 requires
 要检查其存活、患病/受困等条件，不能把实际行动者标为被动来逃避检查。
 requires 至少一个前提；effects 只修改 custom: 状态；steps 组合内置事件，全部成功才原子提交。
@@ -38,6 +46,7 @@ target_event.kind=custom、custom_rule 引用规则 ID，bindings 绑定所有�
 effects 设 injured；recovery 可 active_roles=[]，requires 需要 alive=true、health=injured，effects 设 healthy。
 这是规则示例；初始条件不能倒填本次事件结果，语义不明应列 unresolved_questions。
 """
+)
 
 LOGIC_EXTRACTION = (
     """
@@ -149,10 +158,32 @@ def preserve_registered_rules(story, base):
                     )
 
 
+def replacement_retained(plan, scene_logic):
+    old = plan.replaced_event
+    if not old or scene_logic.scene_id != plan.change.effective_scene_id:
+        return False
+    # A reviewer may assign new IDs and evidence offsets to the same action.
+    ignored = {"id", "evidence", "requires"}
+    return any(
+        event.model_dump(exclude=ignored) == old.model_dump(exclude=ignored)
+        for event in scene_logic.events
+    )
+
+
 def analyze_plan(plan, base):
     prior = base.plot_state.changes if base.plot_state else []
     baseline = reason_story(base, plan.logic, prior)
-    after = reason_story(base, plan.logic, prior, intervention=plan.change)
+    old = plan.replaced_event
+    if old:
+        sid = plan.change.effective_scene_id
+        original = next((s for s in plan.logic.scenes if s.scene_id == sid), None)
+        if not original or old not in original.events:
+            raise ValueError("待替换的事件已变化，请根据当前剧本重新预览。")
+        if any(c.effective_scene_id == sid and event_matches_change(old, c) for c in prior):
+            raise ValueError("这项变更会撤销已采用的剧情约束，请先回退版本或描述后续发展。")
+    after = reason_story(
+        base, plan.logic, prior, intervention=plan.change, replace_event_id=old.id if old else None
+    )
     plan.baseline_reasoning = baseline
     plan.intervention_reasoning = after
     affected = {plan.change.effective_scene_id}
@@ -174,11 +205,13 @@ def analyze_plan(plan, base):
                 entry.impact = "indirect" if entry.impact == "scan" else entry.impact
             if "规则推演" not in entry.reason:
                 entry.reason += "；规则推演发现本场前提或上游事件受到影响。"
-    plan.estimated_calls = sum(s.rewrite for s in plan.scenes) + len(plan.scenes) + 1
+    plan.estimated_calls = sum(s.rewrite for s in plan.scenes) + len(plan.scenes) + plan.audit_calls
     return plan
 
 
 def generation_ready(plan):
+    if plan.dependency_issues:
+        raise ValueError("剧情依赖仍待核实，请确认修复或修改要求后重新预览。")
     if plan.logic is None or plan.baseline_reasoning is None or plan.intervention_reasoning is None:
         raise ValueError("该计划来自旧版语义检查流程，请重新预览以建立事件账本。")
     if not plan.baseline_reasoning.valid:
@@ -207,8 +240,10 @@ def logic_issues(report):
     ]
 
 
-def verify_goal(report, story, change):
+def verify_goal(report, story, change, *, plan=None):
     target = next((s for s in story.scenes if s.scene_id == change.effective_scene_id), None)
+    if target and plan and replacement_retained(plan, target):
+        return False
     matches = [e for e in target.events if event_matches_change(e, change)] if target else []
     applied = {s.event_id for s in report.steps if s.status == "applied"}
     return len(matches) == 1 and matches[0].id in applied

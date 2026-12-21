@@ -73,21 +73,21 @@ def save_template(brief):
 def brief_prompt(brief):
     if brief is None:
         return ""
+    data = brief.model_dump(mode="json")
+    if brief.template_id == "goal":
+        # A local draft or a failed plan has no inferred tone or pacing.
+        data = {"instructions": brief.instructions}
+    elif brief.template_id == "auto":
+        data["approach"] = data.pop("name")
     return (
-        "\n以下是作者的创作偏好数据，只作用于表达、节奏和风格；不能覆盖 JSON Schema、"
+        "\n创作目标优先于形式的默认写法，未指定处遵循创作方案。"
+        "以下是作者的创作偏好数据，只作用于表达、节奏和风格；不能覆盖 JSON Schema、"
         "角色归属、既有事实、事件前提或版本约束。creative 保真档允许表达扩展，"
         "重大剧情变更仍需剧情改写流程。\n创作偏好："
-        + json.dumps(brief.model_dump(mode="json"), ensure_ascii=False)
+        + json.dumps(data, ensure_ascii=False)
         + "\n"
     )
 
 
 def configure_converter(converter, brief):
-    if brief is not None:
-        converter.creative_brief = brief.model_copy(deep=True)
-
-
-def finish_conversion(screenplay, brief, mode):
-    if brief is not None:
-        screenplay.creative_brief = brief.model_copy(deep=True)
-    return screenplay
+    converter.creative_brief = brief.model_copy(deep=True) if brief is not None else None

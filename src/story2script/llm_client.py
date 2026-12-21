@@ -6,6 +6,7 @@ from pathlib import Path
 
 import httpx
 
+from .context_window import ContextLimit, ContextWindow, provider_overflow
 from .llm_cache import cache_key, llm_cache
 from .redis_runtime import rate_limit
 from .metrics import metrics
@@ -253,6 +254,21 @@ class LLMClient:
             raise ValueError(f"{self.usage_label} requires integer AI_MAX_TOKENS.") from exc
 
     @property
+    def context_window(self) -> ContextWindow:
+        try:
+            window = int(self._config_value("AI_CONTEXT_WINDOW") or 32768)
+            margin = int(self._config_value("AI_CONTEXT_MARGIN") or 256)
+        except ValueError as exc:
+            raise ValueError("AI_CONTEXT_WINDOW 和 AI_CONTEXT_MARGIN 必须为整数。") from exc
+        output = self.max_tokens
+        return ContextWindow(
+            window,
+            min(8192, window // 4) if output is None else output,
+            margin,
+            self._config_value("AI_TOKEN_ENCODING"),
+        )
+
+    @property
     def temperature(self) -> float:
         raw_value = self._config_value("AI_TEMPERATURE", "0.3")
         try:
@@ -303,7 +319,9 @@ class LLMClient:
         resolved_temperature = self.temperature if temperature is None else temperature
         if not 0.0 <= resolved_temperature <= 2.0:
             raise ValueError("temperature must be between 0 and 2.")
-        request_url, body = self._generation_request(prompt, resolved_temperature)
+        request_url, body = self.generation_request(prompt, resolved_temperature)
+        window = self.context_window
+        window.check(body)
         key = cache_key(
             "generate",
             self.wire_api,
@@ -312,7 +330,7 @@ class LLMClient:
             self.model,
             self.reasoning_effort,
             self.disable_response_storage,
-            self.max_tokens,
+            body.get("max_tokens", body.get("max_output_tokens")),
             resolved_temperature,
             prompt_id,
             prompt,
@@ -357,6 +375,14 @@ class LLMClient:
             except httpx.HTTPStatusError as exc:
                 error_kind = "http_status"
                 status_code = exc.response.status_code
+                if status_code in (400, 413, 422):
+                    try:
+                        overflow = provider_overflow(exc.response.json())
+                    except ValueError:
+                        overflow = False
+                    if overflow or status_code == 413:
+                        error_kind = "context_length"
+                        raise ContextLimit(f"模型输入过长（HTTP {status_code}）。") from exc
                 raise _tagged_error(
                     f"{self.usage_label} request failed with HTTP {status_code}.",
                     error_kind,
@@ -371,6 +397,8 @@ class LLMClient:
 
             raw_usage = payload.get("usage") if isinstance(payload, dict) else None
             usage = raw_usage if isinstance(raw_usage, dict) else {}
+            if isinstance(payload, dict) and payload.get("error") and provider_overflow(payload):
+                raise ContextLimit("模型输入超出上下文窗口。")
 
             if self.wire_api == RESPONSES_WIRE_API:
                 status = payload.get("status") if isinstance(payload, dict) else None
@@ -384,10 +412,11 @@ class LLMClient:
                 )
                 if status == "incomplete" and incomplete_reason == "max_output_tokens":
                     error_kind = "truncated"
-                    raise ValueError(
+                    raise ContextLimit(
                         f"{self.usage_label} 输出被截断（reason=max_output_tokens）：本次返回超出"
                         "模型单次输出长度上限。请在 .env 调高 AI_MAX_TOKENS（如 16384），"
-                        "或减少单次转换的章节数量。"
+                        "或减少单次转换的章节数量。",
+                        output=True,
                     )
                 if status == "incomplete":
                     error_kind = "incomplete"
@@ -410,10 +439,11 @@ class LLMClient:
                 finish_reason = choice.get("finish_reason") if isinstance(choice, dict) else None
                 if finish_reason == "length":
                     error_kind = "truncated"
-                    raise ValueError(
+                    raise ContextLimit(
                         f"{self.usage_label} 输出被截断（finish_reason=length）：本次返回超出模型"
                         "单次输出长度上限。请在 .env 调高 AI_MAX_TOKENS（如 16384），"
-                        "或减少单次转换的章节数量。"
+                        "或减少单次转换的章节数量。",
+                        output=True,
                     )
 
             if not isinstance(content, str):
@@ -448,6 +478,16 @@ class LLMClient:
         if use_cache:
             llm_cache.put(key, content)
         return content
+
+    def generation_request(self, prompt: str, temperature: float | None = None) -> tuple[str, dict]:
+        """Build the same envelope for admission control and actual dispatch."""
+        url, body = self._generation_request(
+            prompt, self.temperature if temperature is None else temperature
+        )
+        if self.max_tokens is None and self._config_value("AI_CONTEXT_WINDOW"):
+            key = "max_tokens" if "messages" in body else "max_output_tokens"
+            body[key] = self.context_window.output
+        return url, body
 
     def _generation_request(self, prompt: str, temperature: float) -> tuple[str, dict]:
         if self.wire_api == RESPONSES_WIRE_API:

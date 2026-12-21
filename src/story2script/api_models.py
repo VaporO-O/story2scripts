@@ -1,7 +1,8 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
+from .security import screen_agent_goal
 from .screenplay import DEFAULT_ADAPTATION_TYPE
 from .screenplay import AdaptationType
 from .screenplay import GlobalStoryState
@@ -67,6 +68,17 @@ class ConvertRequest(BaseModel):
     mode: str = "demo"
     enable_review: bool = False
     creative_brief: CreativeBrief | None = None
+    creative_goal: str = Field(default="", max_length=3000)
+
+    @field_validator("adaptation_type", "creative_goal")
+    @classmethod
+    def check_creative_input(cls, value: str, info: ValidationInfo) -> str:
+        value = value.strip()
+        if value:
+            if info.field_name == "creative_goal" and info.data.get("creative_brief"):
+                raise ValueError("创作目标与已有创作方案请只提供一个")
+            screen_agent_goal(value)
+        return value
 
 
 class ConvertResponse(BaseModel):

@@ -47,8 +47,9 @@ Use it again when choosing a rewrite operation or recovering from a failed or re
   `preview_chapters` call; `convert_novel` will create the screenplay workspace entry.
 - To continue existing YAML, skip novel conversion and call `load_screenplay`; then continue at
   quality review. Re-import the novel as well when later Agent runs need RAG context.
-- Resolve the requested output format. Supported adaptation types are `短剧`, `影视剧`, `舞台剧`,
-  `广播剧`, and `分镜脚本`.
+- Use the requested format as `adaptation_type`. Presets include `短剧`, `影视剧`, `舞台剧`,
+  `广播剧`, and `分镜脚本`. Preserve a custom name and pass any writing preferences in
+  `creative_goal`. AI mode plans a shared approach for the draft. Demo mode records the goal.
 
 ### 2. Run Preflight
 

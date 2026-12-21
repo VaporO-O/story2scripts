@@ -1,17 +1,10 @@
-from .agent import AgentSessionStore, run_task
-from .api_models import TeamJobStatusResponse
-from .api_models import TeamRunRequest
-from .api_models import TeamRunResponse
-from .job_store import DurableJobStore
-from .metrics import metrics
-from .security import screen_agent_goal
-from .yaml_export import screenplay_from_yaml, screenplay_to_yaml
+"""Compatibility queue for existing team jobs and clients. Execution is shared."""
+
+from .agent_jobs import AgentJobStore
+from .api_models import AgentRunRequest, TeamJobStatusResponse, TeamRunRequest, TeamRunResponse
 
 
-class TeamJobStore(DurableJobStore):
-    """多智能体协作任务队列：持久化、可恢复；独立线程池，
-    避免与单体 Agent、转换任务互相阻塞。"""
-
+class TeamJobStore(AgentJobStore):
     kind = "team_run"
     request_model = TeamRunRequest
     result_model = TeamRunResponse
@@ -21,71 +14,12 @@ class TeamJobStore(DurableJobStore):
     complete_stage = "协作完成"
     fail_stage = "协作失败"
 
-    def _run(self, job_id: str) -> None:
+    def _execution_request(self, job_id: str) -> AgentRunRequest:
         request = self._request_for(job_id)
-        reached_run = False
-        try:
-            self._update(job_id, progress=5, stage="安全检查")
-            screen_agent_goal(request.goal)
-
-            self._update(job_id, progress=10, stage="解析剧本")
-            try:
-                screenplay = screenplay_from_yaml(request.yaml_text)
-            except Exception as exc:
-                raise ValueError(f"YAML 校验失败：{exc}") from exc
-
-            self._update(
-                job_id,
-                progress=15,
-                stage="团队启动",
-                message="正在组建审校 / 一致性 / 改编三个专职代理。",
-            )
-
-            def progress_cb(round_no: int, max_rounds: int, note: str) -> None:
-                progress = 15 + int(75 * round_no / max(1, max_rounds))
-                self._update(job_id, progress=progress, stage="协作进行中", message=note)
-
-            reached_run = True
-            outcome = run_task(
-                screenplay, request.goal, mode=request.mode, threshold=request.threshold,
-                strategy="team", plot_mode=request.plot_mode,
-                max_rounds=request.max_rounds, max_steps_per_agent=request.max_steps_per_agent,
-                budget=request.budget, novel_text=request.novel_text, progress_cb=progress_cb,
-                session_store=AgentSessionStore() if request.save_session else None,
-            )
-
-            self._update(job_id, progress=95, stage="导出结果", message="正在导出剧本与协作轨迹。")
-            result = TeamRunResponse(
-                result=outcome.result,
-                screenplay=outcome.screenplay,
-                yaml_text=screenplay_to_yaml(outcome.screenplay),
-                report=outcome.report,
-                continuity_findings=outcome.continuity_findings,
-            )
-            self._complete(job_id, result)
-        except ValueError as exc:
-            self._fail(job_id, str(exc))
-            if not reached_run:
-                self._record_pre_run_failure(request.mode, str(exc))
-        except Exception as exc:
-            self._fail(job_id, f"协作任务失败：{exc}")
-            if not reached_run:
-                self._record_pre_run_failure(request.mode, f"协作任务失败：{exc}")
+        return AgentRunRequest(strategy="team", **request.model_dump())
 
     def _complete_message(self, result: TeamRunResponse) -> str:
         return result.result.message or "协作完成。"
-
-    @staticmethod
-    def _record_pre_run_failure(mode: str, error: str) -> None:
-        # 协作循环内的成败由 AdaptationTeam.run 记录；这里只补没进入循环就失败的
-        # 任务（目标被安全拦截、YAML 解析失败、知识库构建失败），避免漏计。
-        metrics.record_task(
-            "team_run",
-            mode=mode,
-            ok=False,
-            error=error,
-            extra={"status": "not_started"},
-        )
 
 
 team_jobs = TeamJobStore()

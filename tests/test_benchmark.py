@@ -188,6 +188,18 @@ def test_invalid_source_and_invalid_pairs_fail_before_calls(tmp_path):
             benchmark.run_benchmark(options(tmp_path / "bad", *args), None)
 
 
+def test_benchmark_cli_honors_provider_timeout(tmp_path, monkeypatch):
+    monkeypatch.setenv("AI_TIMEOUT_SECONDS", "137")
+    observed = []
+
+    def capture(args, client):
+        observed.append(client.timeout.read)
+
+    monkeypatch.setattr(benchmark, "run_benchmark", capture)
+    assert main(["benchmark", "--mode", "ai", "--output", str(tmp_path / "demo")]) == 0
+    assert observed == [137]
+
+
 def test_dry_run_needs_no_key_or_output(tmp_path):
     assert main(["benchmark", "--mode", "ai", "--dry-run", "--output", str(tmp_path / "dry")]) == 0
     assert not (tmp_path / "dry.json").exists()

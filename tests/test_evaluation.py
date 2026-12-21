@@ -61,10 +61,11 @@ def test_score_sets_handles_matches_and_empty_sets() -> None:
 def test_prompt_catalog_has_stable_source_fingerprints() -> None:
     versions = current_prompt_versions()
 
-    assert len(versions) == 9
+    assert len(versions) == 10
     assert set(versions) >= {
         "plot.extract_events",
         "conversion.chapter_chunk",
+        "agent.creative_plan",
         "agent.planner",
         "agent.team_supervisor",
         "continuity.arc_review",

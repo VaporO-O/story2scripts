@@ -1,12 +1,11 @@
 """Durable AI authoring tasks with per-response checkpoints and cumulative budgets."""
 
-import hashlib
 import sqlite3
 
 from .job_store import DurableJobStore, JobStorageError
 from .llm_client import LLMClient
 from .metrics import metrics
-from .plot_revision import CallBudget, _prompt
+from .checkpoint_budget import CheckpointBudget
 from .plot_state import screenplay_hash
 from .plot_store import load_record, save_record
 from .studio import annotated_emotions
@@ -31,64 +30,6 @@ def save_checkpoint(job_id, value):
         save_record("studio_checkpoint", job_id, value)
     except (sqlite3.Error, OSError) as exc:
         raise JobStorageError("创作任务检查点未保存，执行已停止；不能报告成功。") from exc
-
-
-class CheckpointBudget(CallBudget):
-    def __init__(self, client, request, checkpoint, save, progress, expected):
-        interrupted = checkpoint.pop("in_flight", None)
-        if interrupted:
-            # The process died before observing completion. Conservatively charge
-            # the reserved call window, rather than refunding unknown execution time.
-            checkpoint["elapsed"] = max(
-                checkpoint.get("elapsed", 0),
-                interrupted["elapsed_before"] + interrupted["reserved_seconds"],
-            )
-            save(checkpoint)
-        super().__init__(client, request.max_calls, request.timeout_seconds, checkpoint, save)
-        self.progress = progress
-        self.expected = expected
-        checkpoint.setdefault("responses", {})
-
-    def call(self, task, model, context, prompt_id):
-        self.last_response_key = None
-        key = hashlib.sha256(_prompt(task, model, context).encode("utf-8")).hexdigest()
-        responses = self.checkpoint["responses"]
-        if key in responses:
-            self.persist()
-            value = model.model_validate(responses[key])
-            self.last_response_key = key
-            self.progress(
-                min(90, 10 + 80 * len(responses) // self.expected),
-                "复用检查点",
-                "已保存的模型响应无需重复调用。",
-            )
-            return value
-        self.progress(
-            min(89, 10 + 80 * len(responses) // self.expected),
-            "模型处理中",
-            f"{context.get('scene', {}).get('id', '')} · 已保存 {len(responses)}/{self.expected} 步，已用 {self.checkpoint.get('calls', 0)} 次调用。",
-        )
-        self.persist()
-        remaining = max(0, self.timeout - self.checkpoint.get("elapsed", 0))
-        self.checkpoint["in_flight"] = {
-            "elapsed_before": self.checkpoint.get("elapsed", 0),
-            "reserved_seconds": min(getattr(self.client, "timeout_seconds", remaining), remaining),
-        }
-        self.persist()
-        try:
-            value = super().call(task, model, context, prompt_id)
-        finally:
-            self.checkpoint.pop("in_flight", None)
-            self.persist()
-        responses[key] = value.model_dump(mode="json")
-        self.persist()
-        self.last_response_key = key
-        self.progress(
-            min(90, 10 + 80 * len(responses) // self.expected),
-            "已保存检查点",
-            f"已保存 {len(responses)}/{self.expected} 步。",
-        )
-        return value
 
 
 class StudioJobStore(DurableJobStore):

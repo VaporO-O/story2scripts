@@ -6,9 +6,9 @@ import hashlib
 import json
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from .logic_models import Operation, StoryLogic, ReasoningReport, Fact
+from .logic_models import Operation, StoryLogic, ReasoningReport, Fact, Event
 
 
 class PlotModel(BaseModel):
@@ -58,6 +58,30 @@ class SceneDependency(PlotModel):
     depends_on_scene_ids: list[str] = Field(default_factory=list)
     evidence: list[str] = Field(default_factory=list)
 
+    @field_validator("evidence", mode="before")
+    @classmethod
+    def missing_quotes(cls, value):
+        return [] if value is None else value
+
+
+class DependencyIssue(PlotModel):
+    scene_id: str
+    scene_label: str
+    parent_labels: list[str]
+    parent_excerpts: list[str] = Field(default_factory=list)
+    excerpt: str
+    message: str
+    invalid_quotes: list[str]
+
+
+class DependencyRepair(PlotModel):
+    scene_id: str
+    scene_label: str
+    source: Literal["ledger", "model"]
+    evidence: list[str]
+    explanation: str
+    feedback: str
+
 
 class PlannedScene(PlotModel):
     scene_id: str
@@ -78,11 +102,18 @@ class RevisionPlan(PlotModel):
     base_hash: str
     parent_revision_id: str = ""
     change: PlotChange
+    scene_label: str = ""
+    scene_excerpt: str = ""
+    replaced_event: Event | None = None
     scenes: list[PlannedScene]
     dependencies: list[SceneDependency]
+    dependency_issues: list[DependencyIssue] = Field(default_factory=list)
+    dependency_repairs: list[DependencyRepair] = Field(default_factory=list)
     unresolved_questions: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     estimated_calls: int
+    preview_calls: int = Field(default=1, ge=1)
+    audit_calls: int = Field(default=1, ge=1)
     max_calls: int
     timeout_seconds: int
     logic: StoryLogic | None = None

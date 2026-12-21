@@ -8,6 +8,7 @@ import textwrap
 from functools import lru_cache
 from typing import Callable
 
+CREATIVE_PLAN_PROMPT = "agent.creative_plan"
 CONVERSION_CHUNK_PROMPT = "conversion.chapter_chunk"
 CHARACTER_PROFILE_PROMPT = "characters.profile"
 SCENE_REVIEW_PROMPT = "scene.review"
@@ -30,6 +31,7 @@ def _fingerprint(builder: Callable) -> str:
 @lru_cache(maxsize=1)
 def current_prompt_versions() -> dict[str, str]:
     """Return source-derived versions without importing prompt owners at module load."""
+    from .agent.creative import plan_adaptation
     from .agent.core import AdaptationAgent
     from .agent.team import AdaptationTeam
     from .character_profiles_ai import AICharacterProfiler
@@ -41,6 +43,7 @@ def current_prompt_versions() -> dict[str, str]:
     from .scene_rewrite import AISceneRewriter
 
     builders = {
+        CREATIVE_PLAN_PROMPT: plan_adaptation,
         CONVERSION_CHUNK_PROMPT: AIConverter._convert_chapter_chunk,
         CHARACTER_PROFILE_PROMPT: AICharacterProfiler._build_prompt,
         SCENE_REVIEW_PROMPT: AISceneReviewer._build_prompt,

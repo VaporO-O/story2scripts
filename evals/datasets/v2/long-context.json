@@ -1,0 +1,623 @@
+{
+  "version": "low-iq-main-v2",
+  "source_sha256": "d494c033c02ffbc97f4410fb53a7c54d89fbd880432a3f978704218d5bc2b59a",
+  "chunk_chars": 600,
+  "cases": [
+    {
+      "id": "cup",
+      "kind": "same",
+      "through": "ch9-chunk6",
+      "question": "李茜在讨论两张老照片时随手拿起的笔筒，实际上是什么器物？",
+      "facts": [
+        {
+          "doc": "ch9-chunk5",
+          "anchor": "当笔筒的搪瓷杯",
+          "terms": [
+            [
+              "搪瓷杯"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "kind": "same",
+      "through": "ch14-chunk7",
+      "question": "宋星打开的酒店门口监控视频里，叶剑背对摄像头从口袋里摸出什么？",
+      "facts": [
+        {
+          "doc": "ch14-chunk4",
+          "anchor": "从口袋里摸出一张纸条",
+          "terms": [
+            [
+              "纸条"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "photos",
+      "kind": "same",
+      "through": "ch15-chunk7",
+      "question": "宋星让人左右滑动查看叶剑照片时，谁双手接过了手机？",
+      "facts": [
+        {
+          "doc": "ch15-chunk3",
+          "anchor": "周淇恭敬地双手接过手机",
+          "terms": [
+            [
+              "周淇"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bag",
+      "kind": "same",
+      "through": "ch31-chunk10",
+      "question": "小正走出别墅去停车场后，从汽车里拿出什么东西又拖回别墅？",
+      "facts": [
+        {
+          "doc": "ch31-chunk7",
+          "anchor": "中号行李箱",
+          "terms": [
+            [
+              "行李箱"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "inn",
+      "kind": "same",
+      "through": "ch44-chunk6",
+      "question": "杜聪到枫林晚酒店前台询问储值卡退换时，采用什么交通方式到店？",
+      "facts": [
+        {
+          "doc": "ch44-chunk1",
+          "anchor": "坐公交来的",
+          "terms": [
+            [
+              "公交",
+              "公共汽车"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pocket",
+      "kind": "same",
+      "through": "ch48-chunk12",
+      "question": "张德兵搜身并交还周荣的U盘，具体是从谁的哪处口袋摸出的？",
+      "facts": [
+        {
+          "doc": "ch48-chunk5",
+          "anchor": "方超的衣服内层口袋",
+          "terms": [
+            [
+              "方超"
+            ],
+            [
+              "内层",
+              "内袋",
+              "内兜"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "books",
+      "kind": "same",
+      "through": "ch50-chunk6",
+      "question": "在陆一波办公室搜查时，张一昂拿起几本书后突然看见了什么？写明数量和物品。",
+      "facts": [
+        {
+          "doc": "ch50-chunk5",
+          "anchor": "两张熟悉的照片",
+          "terms": [
+            [
+              "两张",
+              "2张",
+              "二张"
+            ],
+            [
+              "照片"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "locator",
+      "kind": "same",
+      "through": "ch32-chunk16",
+      "question": "霍正根据文物旅行箱里的跟踪定位器搜寻刘备时，来到了三江口什么方位的哪类居民区？",
+      "facts": [
+        {
+          "doc": "ch32-chunk1",
+          "anchor": "三江口东面的一片城中村",
+          "terms": [
+            [
+              "东"
+            ],
+            [
+              "城中村"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "letter",
+      "kind": "cross",
+      "through": "ch32-chunk1",
+      "question": "开篇回溯中高栋坐在椅子上，左手夹着烟，右手反复阅读的复印件是什么文件？",
+      "facts": [
+        {
+          "doc": "ch2-chunk1",
+          "anchor": "一封举报信的复印件",
+          "terms": [
+            [
+              "举报信"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boat",
+      "kind": "cross",
+      "through": "ch40-chunk1",
+      "question": "方超带着刘直来到河边后，两人解开缆绳，划哪种船到了对岸？",
+      "facts": [
+        {
+          "doc": "ch13-chunk1",
+          "anchor": "垃圾清理独木船",
+          "terms": [
+            [
+              "独木船"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "file",
+      "kind": "cross",
+      "through": "ch39-chunk1",
+      "question": "李茜向张一昂汇报小飞失踪，接着递了关于“郑老哥”的资料。资料上的全名是什么？",
+      "facts": [
+        {
+          "doc": "ch16-chunk1",
+          "anchor": "郑勇兵，四十六岁",
+          "terms": [
+            [
+              "郑勇兵"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "companion",
+      "kind": "cross",
+      "through": "ch48-chunk1",
+      "question": "刑审队员说杨威很滑头时，张一昂带谁来到了审讯室？",
+      "facts": [
+        {
+          "doc": "ch28-chunk1",
+          "anchor": "张一昂带着王瑞军来到审讯室",
+          "terms": [
+            [
+              "王瑞军"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wechat",
+      "kind": "cross",
+      "through": "ch54-chunk1",
+      "question": "李茜释放杨威后回到办公室看手机，给她连发多条长文字微信的是谁？",
+      "facts": [
+        {
+          "doc": "ch30-chunk1",
+          "anchor": "周荣给她连发了多条长长的文字微信",
+          "terms": [
+            [
+              "周荣"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "money",
+      "kind": "cross",
+      "through": "ch55-chunk1",
+      "question": "张德兵从周荣书房拿出袋子给朱亦飞检查，里面的现金有多少？请写明币种。",
+      "facts": [
+        {
+          "doc": "ch31-chunk7",
+          "anchor": "整整齐齐的一百万美金",
+          "terms": [
+            [
+              "一百万",
+              "100万",
+              "1000000"
+            ],
+            [
+              "美元",
+              "美金"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "excuse",
+      "kind": "cross",
+      "through": "ch56-chunk1",
+      "question": "据王瑞军解释，周荣丢了U盘的当天，郎博文以什么名义离开三江口？",
+      "facts": [
+        {
+          "doc": "ch53-chunk2",
+          "anchor": "借口出差的名义",
+          "terms": [
+            [
+              "出差"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "record",
+      "kind": "cross",
+      "through": "ch56-chunk10",
+      "question": "李茜回到物证室时，带来的是谁的询问笔录？",
+      "facts": [
+        {
+          "doc": "ch53-chunk4",
+          "anchor": "郎博图的询问笔录",
+          "terms": [
+            [
+              "郎博图"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "devices",
+      "kind": "multi",
+      "through": "ch54-chunk1",
+      "question": "分别回答两件事。张德兵从方超身上搜出的U盘交还给谁？另从陆一波家搜出的加密U盘解密后找到了哪类文件？",
+      "facts": [
+        {
+          "doc": "ch48-chunk5",
+          "anchor": "交还给周荣",
+          "terms": [
+            [
+              "周荣"
+            ]
+          ]
+        },
+        {
+          "doc": "ch53-chunk1",
+          "anchor": "几十条音频文件",
+          "terms": [
+            [
+              "音频",
+              "录音"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "documents",
+      "kind": "multi",
+      "through": "ch54-chunk1",
+      "question": "李茜递给张一昂关于郑老哥的资料上写的全名是什么？后来她回到物证室拿的是谁的询问笔录？",
+      "facts": [
+        {
+          "doc": "ch16-chunk1",
+          "anchor": "郑勇兵，四十六岁",
+          "terms": [
+            [
+              "郑勇兵"
+            ]
+          ]
+        },
+        {
+          "doc": "ch53-chunk4",
+          "anchor": "郎博图的询问笔录",
+          "terms": [
+            [
+              "郎博图"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-items",
+      "kind": "multi",
+      "through": "ch35-chunk1",
+      "question": "讨论两张老照片时李茜拿起哪种器物充当的笔筒？小正去停车场又从汽车里拖回别墅什么东西？",
+      "facts": [
+        {
+          "doc": "ch9-chunk5",
+          "anchor": "当笔筒的搪瓷杯",
+          "terms": [
+            [
+              "搪瓷杯"
+            ]
+          ]
+        },
+        {
+          "doc": "ch31-chunk7",
+          "anchor": "中号行李箱",
+          "terms": [
+            [
+              "行李箱"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "travel",
+      "kind": "multi",
+      "through": "ch55-chunk1",
+      "question": "方超和刘直解缆渡河用哪种船？杜聪去枫林晚酒店退储值卡乘坐了什么车？",
+      "facts": [
+        {
+          "doc": "ch13-chunk1",
+          "anchor": "垃圾清理独木船",
+          "terms": [
+            [
+              "独木船"
+            ]
+          ]
+        },
+        {
+          "doc": "ch44-chunk1",
+          "anchor": "坐公交来的",
+          "terms": [
+            [
+              "公交",
+              "公共汽车"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phone-pair",
+      "kind": "multi",
+      "through": "ch47-chunk1",
+      "question": "宋星让谁接过手机左右滑动看叶剑照片？李茜释放杨威回到办公室后，谁给她连发长篇微信？",
+      "facts": [
+        {
+          "doc": "ch15-chunk3",
+          "anchor": "周淇恭敬地双手接过手机",
+          "terms": [
+            [
+              "周淇"
+            ]
+          ]
+        },
+        {
+          "doc": "ch30-chunk1",
+          "anchor": "周荣给她连发了多条长长的文字微信",
+          "terms": [
+            [
+              "周荣"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "interview-yard",
+      "kind": "multi",
+      "through": "ch54-chunk1",
+      "question": "刑审队员说杨威很滑头时谁跟张一昂一起到审讯室？杜聪从派出所回来在院子中间骂战时手中握着什么？",
+      "facts": [
+        {
+          "doc": "ch28-chunk1",
+          "anchor": "张一昂带着王瑞军来到审讯室",
+          "terms": [
+            [
+              "王瑞军"
+            ]
+          ]
+        },
+        {
+          "doc": "ch41-chunk10",
+          "anchor": "手里握了根长水管",
+          "terms": [
+            [
+              "水管"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "deal",
+      "kind": "multi",
+      "through": "ch55-chunk1",
+      "question": "朱亦飞检查张德兵从书房取出的美金是多少钱？后来朱亦飞从桌角拿到刚哥扔下的编钟后，交给谁放好？",
+      "facts": [
+        {
+          "doc": "ch31-chunk7",
+          "anchor": "整整齐齐的一百万美金",
+          "terms": [
+            [
+              "一百万",
+              "100万",
+              "1000000"
+            ]
+          ]
+        },
+        {
+          "doc": "ch48-chunk9",
+          "anchor": "交给了霍正放好",
+          "terms": [
+            [
+              "霍正"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "kind": "multi",
+      "through": "ch56-chunk11",
+      "question": "张一昂拄拐杖到物证室后李茜拿来谁的询问笔录？郎博图就坐后张一昂掏出什么给他辨认手机？",
+      "facts": [
+        {
+          "doc": "ch53-chunk4",
+          "anchor": "郎博图的询问笔录",
+          "terms": [
+            [
+              "郎博图"
+            ]
+          ]
+        },
+        {
+          "doc": "ch56-chunk3",
+          "anchor": "张一昂马上掏出物证袋",
+          "terms": [
+            [
+              "物证袋"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "early-cup",
+      "kind": "withheld",
+      "through": "ch9-chunk4",
+      "question": "李茜在讨论两张老照片时随手拿起的笔筒，实际上是什么器物？",
+      "facts": [
+        {
+          "doc": "ch9-chunk5",
+          "anchor": "当笔筒的搪瓷杯",
+          "terms": [
+            [
+              "搪瓷杯"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "early-video",
+      "kind": "withheld",
+      "through": "ch14-chunk3",
+      "question": "宋星打开的酒店门口监控视频里，叶剑背对摄像头从口袋里摸出什么？",
+      "facts": [
+        {
+          "doc": "ch14-chunk4",
+          "anchor": "从口袋里摸出一张纸条",
+          "terms": [
+            [
+              "纸条"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "early-bag",
+      "kind": "withheld",
+      "through": "ch31-chunk6",
+      "question": "小正走出别墅去停车场后，从汽车里拿出什么东西又拖回别墅？",
+      "facts": [
+        {
+          "doc": "ch31-chunk7",
+          "anchor": "中号行李箱",
+          "terms": [
+            [
+              "行李箱"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "early-inn",
+      "kind": "withheld",
+      "through": "ch43-chunk1",
+      "question": "杜聪到枫林晚酒店前台询问储值卡退换时，采用什么交通方式到店？",
+      "facts": [
+        {
+          "doc": "ch44-chunk1",
+          "anchor": "坐公交来的",
+          "terms": [
+            [
+              "公交",
+              "公共汽车"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "early-books",
+      "kind": "withheld",
+      "through": "ch50-chunk4",
+      "question": "在陆一波办公室搜查时，张一昂拿起几本书后突然看见了什么？写明数量和物品。",
+      "facts": [
+        {
+          "doc": "ch50-chunk5",
+          "anchor": "两张熟悉的照片",
+          "terms": [
+            [
+              "两张",
+              "2张",
+              "二张"
+            ],
+            [
+              "照片"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "early-locator",
+      "kind": "withheld",
+      "through": "ch31-chunk9",
+      "question": "霍正根据文物旅行箱里的跟踪定位器搜寻刘备时，来到了三江口什么方位的哪类居民区？",
+      "facts": [
+        {
+          "doc": "ch32-chunk1",
+          "anchor": "三江口东面的一片城中村",
+          "terms": [
+            [
+              "东"
+            ],
+            [
+              "城中村"
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "end_marker": "番外短篇版"
+}

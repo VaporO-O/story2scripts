@@ -66,6 +66,59 @@ def configure_ai(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_MODEL", "test-model")
 
 
+@pytest.mark.parametrize(
+    ("form", "goal"), [("互动有声书", ""), ("短剧", "节奏舒缓，保留关键停顿")]
+)
+def test_one_creative_plan_shared_by_all_chunks(monkeypatch, form, goal):
+    configure_ai(monkeypatch)
+    prompts = []
+
+    def handler(request):
+        prompt = json.loads(request.content)["messages"][0]["content"]
+        prompts.append(prompt)
+        if "制定统一的改编方案" in prompt:
+            plan = {
+                "approach": "通过停顿引导听众推理",
+                "tone": "克制",
+                "pacing": "slow",
+                "fidelity": "strict",
+            }
+            return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(plan)}}]})
+        return chapter_response([scene_dict()])
+
+    converter = AIConverter(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    script = converter.convert(NOVEL_CHAPTERS, adaptation_type=form, creative_goal=goal)
+    plans = [p for p in prompts if "制定统一的改编方案" in p]
+    assert len(plans) == 1 and form in plans[0] and goal in plans[0]
+    assert "码头" not in plans[0]
+    chunks = [p for p in prompts if "本章片段原文" in p]
+    assert len(chunks) == 3
+    assert all("通过停顿引导听众推理" in p and "节奏快" not in p and goal in p for p in chunks)
+    assert script.creative_brief.pacing == "slow"
+    assert script.creative_brief.instructions == goal
+    assert script.adaptation_type == form
+
+
+def test_bad_plan_falls_back_to_original_goal_without_replanning(monkeypatch):
+    configure_ai(monkeypatch)
+    prompts = []
+
+    def handler(request):
+        prompts.append(json.loads(request.content)["messages"][0]["content"])
+        return chapter_response([scene_dict()])
+
+    converter = AIConverter(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    script = converter.convert(NOVEL_CHAPTERS, adaptation_type="漫画", creative_goal="分格留白")
+    assert script.creative_brief.instructions == "分格留白"
+    assert any("规划失败" in note for note in converter.last_run_warnings)
+    assert sum("制定统一的改编方案" in p for p in prompts) == 1
+    assert all("分格留白" in p for p in prompts if "本章片段原文" in p)
+    prompts.clear()
+    fresh = converter.convert(NOVEL_CHAPTERS)
+    assert fresh.creative_brief is None
+    assert not any("制定统一的改编方案" in p or "分格留白" in p for p in prompts)
+
+
 def test_ai_converter_requires_manual_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("AI_API_KEY", raising=False)
     converter = AIConverter(client=httpx.Client(transport=httpx.MockTransport(lambda request: None)))

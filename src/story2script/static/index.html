@@ -18,19 +18,28 @@
     <main>
       <section class="hero">
         <h1>AI 小说转剧本工作台</h1>
-        <p>将您的小说转为剧本</p>
+        <p>从小说原文生成分场剧本，追踪剧情线索，按目标改写并验收。</p>
       </section>
 
       <nav class="view-nav" aria-label="功能分区">
-        <button id="viewWorkbenchButton" class="view-nav-button is-active" type="button">
-          工作台
-        </button>
-        <button id="viewProfilesButton" class="view-nav-button" type="button">人物小传</button>
-        <button id="viewStudioButton" class="view-nav-button" type="button">创作面板</button>
-        <button id="viewKnowledgeButton" class="view-nav-button" type="button">故事问答</button>
-        <button id="viewAgentsButton" class="view-nav-button" type="button">智能改编</button>
-        <button id="viewProvidersButton" class="view-nav-button" type="button">API 配置</button>
-        <button id="viewMetricsButton" class="view-nav-button" type="button">运行指标</button>
+        <button class="view-nav-button is-active" data-home="workbench" type="button">剧本工作台</button>
+        <button class="view-nav-button" id="viewAgentsButton" data-home="agents" type="button">智能改编</button>
+        <button class="view-nav-button" data-home="knowledge" type="button">故事知识库</button>
+        <button class="view-nav-button" data-home="providers" type="button">系统设置</button>
+      </nav>
+      <nav class="subnav" aria-label="剧本工作台" data-group="workbench">
+        <button id="viewWorkbenchButton" type="button" class="view-button is-active">转换与审校</button>
+        <button id="viewStudioButton" type="button" class="view-button">编辑与导出</button>
+      </nav>
+      <nav class="subnav hidden" aria-label="故事知识库" data-group="knowledge">
+        <button id="viewKnowledgeButton" type="button" class="view-button">故事问答</button>
+        <button id="viewProfilesButton" type="button" class="view-button">人物小传</button>
+        <button id="viewGraphButton" type="button" class="view-button">剧情图谱与时间线</button>
+      </nav>
+      <nav class="subnav hidden" aria-label="系统设置" data-group="providers">
+        <button id="viewProvidersButton" type="button" class="view-button">API 配置</button>
+        <button id="viewMetricsButton" type="button" class="view-button">运行指标</button>
+        <button id="viewJobsButton" type="button" class="view-button">任务历史</button>
       </nav>
 
       <div id="message" class="status-bar">准备就绪</div>
@@ -60,30 +69,37 @@
 
           <div class="metadata">
             <label>作品名<input id="titleInput" placeholder="例如：低智商犯罪" /></label>
-            <label>类型<input id="genreInput" placeholder="例如：悬疑 / 剧情" /></label>
+            <label>作品题材<input id="genreInput" placeholder="例如：悬疑 / 剧情" /></label>
             <label>
-              改编类型
+              改编形式
               <select id="adaptationTypeInput">
                 <option value="短剧">短剧</option>
                 <option value="影视剧" selected>影视剧</option>
                 <option value="舞台剧">舞台剧</option>
                 <option value="广播剧">广播剧</option>
                 <option value="分镜脚本">分镜脚本</option>
+                <option value="">自定义…</option>
               </select>
             </label>
+            <label id="customFormField" class="metadata-wide hidden">
+              自定义形式
+              <input id="customFormInput" maxlength="80" list="formExamples" placeholder="输入形式名称，例如竖屏互动短剧、播客访谈、漫画分镜" />
+              <datalist id="formExamples">
+                <option value="竖屏互动短剧"></option>
+                <option value="播客访谈"></option>
+                <option value="漫画分镜"></option>
+                <option value="沉浸式剧场"></option>
+                <option value="动画短片"></option>
+              </datalist>
+            </label>
+            <label class="metadata-wide">
+              创作目标（可选）
+              <textarea id="creativeGoalInput" rows="2" maxlength="3000" aria-describedby="creativeHint" placeholder="例如，开场用一个反常的细节制造悬念，减少旁白，保留原著的黑色幽默。"></textarea>
+            </label>
+            <p id="creativeHint" class="metadata-wide">本地模式仅记录目标。切换到 AI 模式可自动规划写法和节奏。</p>
           </div>
 
           <textarea id="novelInput" placeholder="请粘贴小说正文，单章或短篇也可以；章节标题可用“第一章 标题”，无标题时按一章处理……"></textarea>
-          <details class="creative-settings"><summary>改编风格与节奏</summary>
-            <label>模板<select id="creativeTemplate"><option value="">沿用默认改编风格</option></select></label>
-            <label>模板名称<input id="creativeName" value="我的改编风格" maxlength="80" /></label>
-            <label>语气与氛围<input id="creativeTone" value="克制自然" maxlength="500" /></label>
-            <div class="rewrite-fields"><label>节奏<select id="creativePacing"><option value="balanced">适中</option><option value="fast">紧凑</option><option value="slow">舒缓</option></select></label>
-              <label>表达保真<select id="creativeFidelity"><option value="strict">忠实</option><option value="balanced">适度改写</option><option value="creative">表达扩展</option></select></label></div>
-            <label>补充要求<textarea id="creativeInstructions" rows="3" maxlength="3000" placeholder="例如：保留线索，减少解释性独白；重大剧情变化请使用剧情改写。"></textarea></label>
-            <div class="button-row"><button id="saveCreativeTemplate" type="button" class="ghost-button">保存为模板版本</button><button id="applyCreativeBrief" type="button" class="ghost-button">应用到当前剧本</button></div>
-            <p id="creativeStatus" class="scene-chat-hint">AI 转换与后续改写使用这些偏好；本地模式仅保存偏好，不模拟风格生成。</p>
-          </details>
           <div id="chapterView" class="chapter-view hidden"></div>
 
           <div class="panel-footer">
@@ -124,7 +140,7 @@
           </div>
 
           <div id="conversionProgress" class="conversion-progress hidden">
-            <!-- 细粒度进度会让消息每秒变化多次：只朗读阶段与百分比，
+            <!-- 细粒度进度会让消息每秒变化多次：只向读屏软件播报阶段与百分比，
                  分块明细留在下方非 live 区域，避免读屏软件刷屏。 -->
             <div class="progress-meta" aria-live="polite">
               <span id="conversionProgressStage">等待转换</span>
@@ -184,45 +200,44 @@
             </div>
             </div>
             <div id="plotRewritePanel" class="plot-panel hidden">
-              <p class="scene-chat-hint">改变角色状态、物品归属、地点、秘密或关系，并联动后续情节。先核对计划与初始事实，再生成可回退的新版本。需要已配置的 AI 模型。</p>
-              <div class="rewrite-fields">
-                <label>目标角色<select id="plotCharacter"><option value="">从指令识别</option></select></label>
-                <label>剧情变更<select id="plotOperation"><option value="death">角色死亡</option><option value="exit">角色离场</option><option value="revive">角色复活</option><option value="return">角色回归</option><option value="transfer">物品转移</option><option value="move">地点移动</option><option value="learn">获知秘密</option><option value="relationship">关系变化</option><option value="custom">自定义事件</option></select></label>
-                <label>生效场景<select id="plotScene"></select></label>
-              </div>
-              <p class="scene-chat-hint">变更发生在所选场景结尾；此前场景保留。回忆、录音或梦境需先标注故事时间。</p>
+              <ol class="plot-steps" aria-label="剧情改写步骤">
+                <li aria-current="step">1 预览计划</li>
+                <li>2 确认并生成</li>
+                <li>3 对比与采用</li>
+              </ol>
               <label for="plotInstruction">你希望剧情怎样改变？</label>
-              <textarea id="plotInstruction" rows="3" maxlength="4000" placeholder="例如：让林夏在这一场死亡，之后由周宁从她留下的信件中发现线索，继续调查。"></textarea>
-              <p id="plotCustomHint" class="scene-chat-hint hidden">直接描述你要发生的事件，例如“林夏受重伤，直到康复前不能行动”。模型会提出前提、状态变化和影响规则，预览确认后再执行；无需手写规则。</p>
-              <div id="plotEventFields" class="plot-options">
-                <label data-operations="transfer relationship">另一角色<input id="plotTarget" placeholder="姓名或角色 ID，可从指令识别" /></label>
-                <label data-operations="transfer">物品<input id="plotItem" placeholder="例如：仓库钥匙" /></label>
-                <label data-operations="move">目的地<input id="plotDestination" placeholder="例如：仓库" /></label>
-                <label data-operations="learn">秘密或线索<input id="plotSecret" placeholder="例如：凶手的身份" /></label>
-                <label data-operations="learn">来源人物<input id="plotSourceCharacter" placeholder="人物和物品来源二选一" /></label>
-                <label data-operations="learn">来源物品<input id="plotSourceItem" placeholder="例如：信件" /></label>
-                <label data-operations="relationship">新的关系<select id="plotRelationship"><option value="">从指令识别</option><option value="ally">同盟</option><option value="enemy">敌对</option><option value="neutral">中立</option></select></label>
-              </div>
+              <textarea id="plotInstruction" rows="4" maxlength="4000" aria-describedby="plotInstructionHint" placeholder="例如，让调查员把线索交给记者，之后两人暗中合作。"></textarea>
+              <p id="plotInstructionHint" class="scene-chat-hint">直接描述想改的情节。AI 会从当前剧本识别人物和起始场景，也可以在描述中指定场次。只有采用新版本才会更新剧本。</p>
               <details class="plot-budget"><summary>运行预算</summary><div class="rewrite-fields">
                 <label>最多模型调用<input id="plotMaxCalls" type="number" min="3" max="500" value="80" /></label>
                 <label>最长运行秒数<input id="plotTimeout" type="number" min="30" max="7200" value="1200" /></label>
-              </div><p class="scene-chat-hint">预算用于候选生成和检查；预览计划另外调用模型一次。</p></details>
+              </div><p class="scene-chat-hint">预算包含改写、逐场检查、分批核验和重试。预览通常另计 1 次，超限或解析冲突时最多再试 1 次。</p></details>
               <div class="button-row">
                 <button id="plotPlanButton" class="primary-button" type="button">预览修改计划</button>
                 <button id="plotRestoreButton" class="ghost-button" type="button">恢复上次剧情任务</button>
               </div>
-              <p id="plotStatus" role="status" aria-live="polite">先生成剧本，再选择角色和生效场景。</p>
-              <div id="plotPlanPreview"></div>
-              <div class="button-row">
-                <button id="plotGenerateButton" class="primary-button hidden" type="button">按计划生成候选</button>
-                <button id="plotResumeButton" class="ghost-button hidden" type="button">继续中断的任务</button>
-              </div>
-              <div id="plotRevisionPreview"></div>
-              <div class="button-row">
-                <button id="plotAdoptButton" class="primary-button hidden" type="button">采用新版本</button>
-                <button id="plotRollbackButton" class="ghost-button hidden" type="button">回退到改写前</button>
-                <button id="plotDownloadButton" class="ghost-button hidden" type="button">下载候选版本</button>
-              </div>
+              <p id="plotStatus" role="status" aria-live="polite">预览成功后，在下方核对计划并确认生成。</p>
+              <button id="plotResumeButton" class="primary-button hidden" type="button">继续中断的任务</button>
+              <section id="plotPlanCard" class="plot-card hidden" aria-label="确认修改计划" tabindex="-1">
+                <div id="plotPlanSummary"></div>
+                <div id="plotRepairs" tabindex="-1"></div>
+                <details id="plotDetails">
+                  <summary>查看初始事实、规则与逐场影响</summary>
+                  <div id="plotPlanPreview"></div>
+                </details>
+                <p id="plotBlocker" class="plot-error hidden" role="alert"></p>
+                <label class="plot-confirm"><input id="plotConfirm" type="checkbox" />我已核对改写计划、初始事实和规则</label>
+                <button id="plotGenerateButton" class="primary-button" type="button" disabled>确认计划并生成候选</button>
+                <p class="scene-chat-hint">生成后可对比改写前后的内容，原稿保持不变。</p>
+              </section>
+              <section id="plotResultCard" class="plot-card hidden" aria-label="对比与采用" tabindex="-1">
+                <div id="plotRevisionPreview"></div>
+                <div class="button-row">
+                  <button id="plotAdoptButton" class="primary-button hidden" type="button">采用新版本</button>
+                  <button id="plotRollbackButton" class="ghost-button hidden" type="button">回退到改写前</button>
+                  <button id="plotDownloadButton" class="ghost-button hidden" type="button">下载候选版本</button>
+                </div>
+              </section>
             </div>
           </div>
 
@@ -293,25 +308,24 @@
 
       <div id="viewStudio" class="view hidden">
         <section class="profile-panel studio-panel">
-          <div class="section-heading"><h2>创作面板</h2><button id="studioRefresh" type="button" class="ghost-button">读取工作台最新剧本</button></div>
+          <div class="section-heading"><h2 id="studioTitle">编辑与导出</h2><button id="studioRefresh" type="button" class="ghost-button">读取工作台最新剧本</button></div>
           <div class="studio-toolbar">
             <label>查看版本<select id="studioSource"><option value="current">当前工作稿</option><option value="candidate" disabled>最近剧情候选</option><option value="base" disabled>该候选的原稿</option></select></label>
             <label>场景<select id="studioScene"></select></label>
-            <label>状态时点<select id="studioBoundary"><option value="end">该场结束</option><option value="start">该场开始</option></select></label>
-            <label>角色筛选<select id="studioCharacter"><option value="">全部角色</option></select></label>
+            <label data-graph-filter>状态时点<select id="studioBoundary"><option value="end">该场结束</option><option value="start">该场开始</option></select></label>
+            <label data-graph-filter>角色筛选<select id="studioCharacter"><option value="">全部角色</option></select></label>
           </div>
           <p id="studioStatus" role="status" aria-live="polite">先在工作台生成或载入剧本。</p>
-          <section class="studio-job-panel" aria-label="后台创作任务">
+          <details id="studioJobs" class="studio-job-panel"><summary>后台创作任务与恢复</summary>
             <p id="studioJobStatus" role="status" aria-live="polite">AI 分组、情绪分析和重新核验会在后台执行，刷新后可恢复。</p>
             <progress id="studioJobProgress" max="100" value="0" aria-label="创作任务进度"></progress>
             <div class="button-row"><button id="studioRestoreJob" type="button" class="ghost-button">恢复上次创作任务</button><button id="studioResumeJob" type="button" class="ghost-button" disabled>继续中断任务</button><button id="studioCancelJob" type="button" class="ghost-button" disabled>取消排队任务</button><button id="studioLoadJobInput" type="button" class="ghost-button" disabled>载入任务原稿</button><button id="studioUseJobResult" type="button" class="primary-button" disabled>查看或应用任务结果</button><button id="studioListJobs" type="button" class="ghost-button">任务历史</button></div>
             <details><summary>创作任务预算</summary><div class="studio-toolbar"><label>最多模型调用<input id="studioJobMaxCalls" type="number" min="1" max="500" value="80" /></label><label>最长执行秒数<input id="studioJobTimeout" type="number" min="30" max="7200" value="1200" /></label></div><p class="scene-chat-hint">检查点、调用次数和累计执行时间在恢复时保留；单任务最多执行三次。运行中的模型请求不能强行取消。</p></details>
             <div id="studioJobHistory"></div>
-          </section>
-          <nav class="view-toggle studio-tabs" aria-label="创作工具">
-            <button type="button" data-studio-tab="graph" class="view-button is-active">剧情图谱</button>
+          </details>
+          <nav id="studioTabs" class="view-toggle studio-tabs" aria-label="创作工具">
             <button type="button" data-studio-tab="editor" class="view-button">分幕与编辑</button>
-            <button type="button" data-studio-tab="voices" class="view-button">情绪与朗读</button>
+            <button type="button" data-studio-tab="emotions" class="view-button">情绪轨迹</button>
             <button type="button" data-studio-tab="files" class="view-button">导出与草稿</button>
           </nav>
           <div id="studioGraphPanel" data-studio-panel="graph">
@@ -328,16 +342,10 @@
             <div class="button-row"><button id="studioRuleCheck" class="ghost-button" type="button">检查现有事件账本</button><button id="studioAiCheck" class="primary-button" type="button">AI 重提事件并核验</button></div>
             <div id="studioChecks"></div>
           </div>
-          <div data-studio-panel="voices" class="hidden">
+          <div data-studio-panel="emotions" class="hidden">
             <div class="button-row"><button id="emotionAnnotated" type="button" class="ghost-button">读取全剧情绪标注</button><button id="emotionAI" type="button" class="ghost-button">AI 分析当前场景情绪</button></div>
             <p class="scene-chat-hint">情绪轨迹来自对白标注或模型解释；不确定项保持空缺，不作为剧情事实。</p>
             <div id="emotionTrajectory" class="emotion-trajectory"></div><div id="emotionEvidence"></div>
-            <h3>分角色朗读</h3><p id="speechStatus" role="status">使用浏览器提供的语音，声线取决于设备。可选择旁白与角色声线；本页提供试听，不生成音频文件。</p>
-            <div id="speechVoices" class="speech-voices"></div>
-            <div class="studio-toolbar"><label>朗读范围<select id="speechScope"><option value="scene">当前场景</option><option value="all">完整剧本</option></select></label><label><input id="speechActions" type="checkbox" checked />包含动作旁白</label>
-              <label>音量<input id="speechVolume" type="number" min="0" max="1" step="0.1" value="1" /></label>
-              <button id="speechPlay" type="button" class="primary-button">开始朗读</button><button id="speechPause" type="button" class="ghost-button">暂停</button><button id="speechResume" type="button" class="ghost-button">继续</button><button id="speechStop" type="button" class="ghost-button">停止</button></div>
-            <div id="speechCurrent" aria-live="polite"></div>
           </div>
           <div data-studio-panel="files" class="hidden">
             <h3>导出当前查看的版本</h3><p class="scene-chat-hint">导出注明草稿或规则检查状态。HTML 可通过浏览器打印为 PDF；Word 文件可继续编辑。</p>
@@ -409,7 +417,7 @@
 
         <div class="agent-controls">
           <label class="agent-goal">
-            目标<input id="agentGoalInput" placeholder="例如：让全部场景通过机审" />
+            剧本修改目标<input id="agentGoalInput" placeholder="例如：让全部场景通过机审" />
           </label>
           <label>执行策略
             <select id="agentStrategy">
@@ -426,8 +434,10 @@
               <option value="ai">AI</option>
             </select>
           </label>
-          <label>达标分数<input id="agentThresholdInput" type="number" min="0" max="10" step="0.5" value="7" /></label>
-          <label>步数上限<input id="agentMaxStepsInput" type="number" min="1" max="30" step="1" value="12" /></label>
+          <label class="review-toggle" title="检索范围限于目标场景之前的章节。AI 向量检索可能产生费用。">
+            <input id="agentUseNovel" type="checkbox" checked />
+            使用原文检索前文（AI 向量检索可能计费）
+          </label>
           <label class="review-toggle">
             <input id="agentSaveSessionInput" type="checkbox" />
             保存会话
@@ -440,9 +450,12 @@
         </div>
 
         <details class="agent-plan">
-          <summary>单次预算 · 同时适用于下方团队面板</summary>
+          <summary>高级设置 · 执行限制与预算</summary>
           <p>留空表示不限制。模型请求包含向量检索，缓存命中免费。用单一最高单价估算费用，实际账单以服务商为准。</p>
           <div class="agent-controls">
+            <label>达标分数<input id="agentThresholdInput" type="number" min="0" max="10" step="0.5" value="7" /></label>
+            <label>步数上限<input id="agentMaxStepsInput" type="number" min="1" max="30" step="1" value="12" /></label>
+            <label>团队轮次上限<input id="teamMaxRoundsInput" type="number" min="1" max="20" step="1" value="6" /></label>
             <label>最多请求数<input id="budgetCalls" type="number" min="0" step="1" placeholder="不限" /></label>
             <label>总 Token 上限<input id="budgetTokens" type="number" min="0" step="1" placeholder="不限" /></label>
             <label>时限（秒）<input id="budgetTime" type="number" min="0.01" step="any" placeholder="不限" /></label>
@@ -455,7 +468,7 @@
             <input id="plotHybrid" type="checkbox" />
             用大模型补抽跨句指代和复杂动作
           </label>
-          <p>开启后会向已配置的模型发送待核对动作、相关人物和最多 10 段前文。适用于抽取、模拟及两个 Agent 面板，即使改写模式为本地也可能计费。每次操作受上方预算限制。</p>
+          <p>开启后会向已配置的模型发送待核对动作、相关人物和最多 10 段前文。本地模式开启后也可能计费。抽取、模拟和改编分别计量。</p>
         </div>
         <details id="plotSimulation" class="agent-plan hidden">
           <summary>剧情推演 · 自动抽取事件与模拟变化</summary>
@@ -489,60 +502,10 @@
           生成剧本后，在这里启动自主改编代理；决策轨迹与前后分数对比会显示在下方。
         </div>
         <div id="agentSummary" class="agent-summary hidden"></div>
+        <div id="teamFindings" class="team-findings hidden"></div>
+        <div id="teamMessages" class="team-messages hidden"></div>
         <ol id="agentTrace" class="agent-trace hidden"></ol>
         <div id="agentSessions" class="agent-sessions hidden"></div>
-      </section>
-
-      <section class="agent-panel team-panel">
-        <div class="section-heading">
-          <div>
-            <h2>多智能体协作</h2>
-          </div>
-          <p>审校、一致性、改编三个专职代理共享黑板，由主管按状态派单：谁先上、交什么任务、何时收工。</p>
-        </div>
-
-        <div class="agent-controls">
-          <label class="agent-goal">
-            协作目标<input id="teamGoalInput" placeholder="例如：全场景达标且无跨章矛盾" />
-          </label>
-          <label>
-            模式
-            <select id="teamModeInput">
-              <option value="demo" selected>本地</option>
-              <option value="ai">AI</option>
-            </select>
-          </label>
-          <label>达标分数<input id="teamThresholdInput" type="number" min="0" max="10" step="0.5" value="7" /></label>
-          <label>轮次上限<input id="teamMaxRoundsInput" type="number" min="1" max="20" step="1" value="6" /></label>
-          <label class="review-toggle">
-            <input id="teamSaveSessionInput" type="checkbox" />
-            保存会话
-          </label>
-          <div class="button-row">
-            <button id="listTeamSessionsButton" class="ghost-button">历史会话</button>
-            <button id="runTeamButton" class="primary-button">启动协作</button>
-          </div>
-        </div>
-
-        <div id="teamProgress" class="conversion-progress hidden" aria-live="polite">
-          <div class="progress-meta">
-            <span id="teamProgressStage">等待执行</span>
-            <span id="teamProgressPercent">0%</span>
-          </div>
-          <div class="progress-track">
-            <div id="teamProgressBar" class="progress-bar"></div>
-          </div>
-          <p id="teamProgressMessage">协作任务尚未开始。</p>
-        </div>
-
-        <div id="teamEmptyState" class="profile-empty">
-          生成剧本后，在这里启动多智能体协作；分角色的协作时间线、消息流与一致性问题会显示在下方。
-        </div>
-        <div id="teamSummary" class="agent-summary hidden"></div>
-        <div id="teamFindings" class="team-findings hidden"></div>
-        <ol id="teamTrace" class="agent-trace hidden"></ol>
-        <div id="teamMessages" class="team-messages hidden"></div>
-        <div id="teamSessions" class="agent-sessions hidden"></div>
       </section>
       </div>
 
@@ -671,6 +634,18 @@
                   <input data-provider-field="AI_MAX_TOKENS" placeholder="留空用供应商默认" />
                 </label>
                 <label class="provider-field">
+                  上下文窗口（Token）
+                  <input data-provider-field="AI_CONTEXT_WINDOW" placeholder="32768" />
+                </label>
+                <label class="provider-field">
+                  安全余量（Token）
+                  <input data-provider-field="AI_CONTEXT_MARGIN" placeholder="256" />
+                </label>
+                <label class="provider-field">
+                  分词编码（可选，需安装 tokens 扩展）
+                  <input data-provider-field="AI_TOKEN_ENCODING" placeholder="留空按 UTF-8 字节估算" />
+                </label>
+                <label class="provider-field">
                   采样温度
                   <input
                     type="number"
@@ -729,13 +704,22 @@
         <div id="metricsContent" class="metrics-content hidden"></div>
       </section>
       </div>
+      <div id="viewJobs" class="view hidden">
+        <section class="profile-panel">
+          <div class="section-heading">
+            <h2>任务历史</h2>
+            <button type="button" id="refreshJobs" class="ghost-button">刷新任务</button>
+          </div>
+          <div id="jobHistory" aria-live="polite"></div>
+        </section>
+      </div>
     </main>
 
     <script src="/static/chapter_parser.js"></script>
     <script src="/static/app.js"></script>
+    <script src="/static/agents.js"></script>
+    <script src="/static/settings.js"></script>
     <script src="/static/plot.js"></script>
-    <script src="/static/speech_queue.js"></script>
     <script src="/static/studio.js"></script>
   </body>
 </html>
-

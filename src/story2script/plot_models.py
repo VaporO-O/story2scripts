@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, StrictBool
 
 from .plot_state import PlotModel, RevisionPlan, PlotIssue, StoryFact
 from .screenplay import Scene, Screenplay
@@ -12,8 +12,8 @@ class PlotPlanRequest(PlotModel):
     novel_text: str = Field(default="", max_length=2_000_000)
     instruction: str = Field(min_length=1, max_length=4000)
     character_id: str = ""
-    scene_id: str
-    operation: Operation = "death"
+    scene_id: str = ""
+    operation: Operation | None = None
     target: str = ""
     item: str = ""
     destination: str = ""
@@ -25,6 +25,13 @@ class PlotPlanRequest(PlotModel):
     bindings: dict[str, str] = Field(default_factory=dict)
     max_calls: int = Field(default=80, ge=3, le=500)
     timeout_seconds: int = Field(default=1200, ge=30, le=7200)
+
+
+class RepairDependencyRequest(PlotModel):
+    confirm_repair: StrictBool
+    scene_id: str = Field(min_length=1)
+    yaml_text: str = Field(min_length=1, max_length=2_000_000)
+    feedback: str = Field(default="", max_length=1000)
 
 
 class PlotJobRequest(PlotModel):

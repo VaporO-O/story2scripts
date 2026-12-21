@@ -1,12 +1,14 @@
 """Custom events run through fixed, typed rules without trusting model approval."""
 
 import json
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from story2script.context_window import ContextWindow
 from story2script.custom_events import registry_errors
 from story2script.logic_engine import event_for_change, fact, reason_story
 from story2script.logic_models import CustomProperty, CustomRule, Event, InitialFact, RuleStep
@@ -309,6 +311,90 @@ class CustomModelStub(PlotModelStub):
             )
             return json.dumps(response, ensure_ascii=False)
         return raw
+
+
+class FakeDeathModel:
+    context_window = ContextWindow(32768, 8192, 256)
+    rule_id = "custom:stage_fake_death"
+    reference = "custom:stage_fake_death"
+
+    def complete_json(self, prompt, *, prompt_id, **kwargs):
+        assert prompt_id == "plot.strategy"
+        assert "不带 custom: 前缀" in prompt
+        return json.dumps(
+            {
+                "strategy": "伪造死亡现场，保留角色真实存活状态。",
+                "target_event": {
+                    "id": "target",
+                    "actor": "character-1",
+                    "kind": "custom",
+                    "custom_rule": self.reference,
+                },
+                "custom_properties": [
+                    {
+                        "id": "custom:identity",
+                        "name": "公开身份",
+                        "subject_kind": "character",
+                        "values": ["假死"],
+                    }
+                ],
+                "custom_rules": [
+                    {
+                        "id": self.rule_id,
+                        "name": "假死",
+                        "description": "伪造死亡现场",
+                        "requires": [{"subject": "$actor", "predicate": "alive", "value": "true"}],
+                        "effects": [
+                            {"subject": "$actor", "predicate": "custom:identity", "value": "假死"}
+                        ],
+                    }
+                ],
+            }
+        )
+
+
+@pytest.mark.parametrize("reference", ["stage_fake_death", "custom:stage_fake_death"])
+def test_prefixed_model_rule_in_layered_preview(reference):
+    model = FakeDeathModel()
+    model.reference = reference
+    plan = create_plan(plan_request(operation="custom", instruction="让林夏假死。"), client=model)
+    assert plan.preview_calls == 1
+    assert plan.change.custom_rule == plan.logic.custom_rules[0].id == "stage_fake_death"
+    assert plan.logic.custom_properties[0].id == "custom:identity"
+    assert fact("character-1", "custom:identity", "假死") in plan.intervention_reasoning.final_facts
+
+
+def test_bad_model_rule_is_rejected_without_exposing_raw_response(monkeypatch):
+    model = FakeDeathModel()
+    model.rule_id = "custom:Bad-ID"
+    monkeypatch.setattr("story2script.plot_revision.LLMClient", lambda **kwargs: model)
+    model.client = Mock()
+    request = plan_request(operation="custom", instruction="让林夏假死。")
+    response = TestClient(app).post("/api/plot/plan", json=request.model_dump())
+    assert response.status_code == 422
+    assert "自定义事件规则" in response.text
+    assert "Bad-ID" not in response.text and "pydantic" not in response.text
+    with pytest.raises(ValidationError):
+        CustomRule.model_validate({**injury_rule().model_dump(), "id": "custom:injury"})
+
+
+def test_prefixed_model_rules_in_full_plan_and_followup_scene_review():
+    class Model(CustomModelStub):
+        def complete_json(self, prompt, **kwargs):
+            output = json.loads(super().complete_json(prompt, **kwargs))
+            if kwargs["prompt_id"] == "plot.plan":
+                output["logic"]["custom_rules"][0]["id"] = "custom:injury"
+            if kwargs["prompt_id"] == "plot.scene_review":
+                for event in output["logic"]["events"]:
+                    if event["kind"] == "custom":
+                        event["custom_rule"] = "custom:injury"
+            return json.dumps(output)
+
+    model = Model()
+    plan = create_plan(plan_request(operation="custom", instruction="让林夏受重伤。"), client=model)
+    assert plan.change.custom_rule == plan.logic.custom_rules[0].id == "injury"
+    result = generate_revision(plan.plan_id, str(uuid4()), client=model)
+    assert result.status == "candidate", result.issues
 
 
 def test_natural_custom_plan_generate_adopt_restore_and_later_recover():

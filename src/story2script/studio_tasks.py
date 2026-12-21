@@ -5,7 +5,7 @@ from .llm_client import LLMClient
 from .logic_engine import reason_story
 from .logic_integration import SCENE_LOGIC_PROMPT
 from .plot_models import SceneReview, RevisionAudit
-from .plot_revision import CallBudget
+from .checkpoint_budget import CallBudget
 from .plot_state import screenplay_hash
 from .plot_store import save_record
 from .studio import annotated_emotions, apply_edit, balanced_groups

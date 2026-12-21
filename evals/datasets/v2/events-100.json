@@ -1,0 +1,2164 @@
+{
+  "version": "novel-events-100-v1",
+  "length": 237706,
+  "sha256": "d494c033c02ffbc97f4410fb53a7c54d89fbd880432a3f978704218d5bc2b59a",
+  "events": [
+    {
+      "id": "phone",
+      "tag": "pronoun",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 535,
+          "end": 595
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "mirror",
+      "tag": "ellipsis",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 277,
+          "end": 289
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "方超",
+          "destination": "换衣镜前"
+        }
+      ]
+    },
+    {
+      "id": "navigation",
+      "tag": "indirect",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 806,
+          "end": 817
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "手机导航软件"
+        }
+      ]
+    },
+    {
+      "id": "folder",
+      "tag": "pronoun",
+      "cast": [
+        "高栋",
+        "吴主任"
+      ],
+      "clips": [
+        {
+          "start": 2896,
+          "end": 2907
+        },
+        {
+          "start": 2917,
+          "end": 2928
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "吴主任",
+          "target": "高栋",
+          "item": "文件袋"
+        }
+      ]
+    },
+    {
+      "id": "opening",
+      "tag": "ellipsis",
+      "cast": [
+        "高栋"
+      ],
+      "clips": [
+        {
+          "start": 3020,
+          "end": 3051
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "高栋",
+          "item": "文件袋"
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "tag": "explicit",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 9215,
+          "end": 9233
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "张一昂"
+        }
+      ]
+    },
+    {
+      "id": "photo",
+      "tag": "indirect",
+      "cast": [
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 10085,
+          "end": 10094
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "王瑞军",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "nod",
+      "tag": "negative",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 7556,
+          "end": 7568
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "forecast",
+      "tag": "negative",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 8350,
+          "end": 8399
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "explicit-folder",
+      "tag": "explicit",
+      "cast": [
+        "吴主任",
+        "高栋"
+      ],
+      "clips": [
+        {
+          "start": 2917,
+          "end": 2928,
+          "adaptation": "吴主任把文件袋递给高栋。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "吴主任",
+          "target": "高栋",
+          "item": "文件袋"
+        }
+      ]
+    },
+    {
+      "id": "chain",
+      "tag": "sequence",
+      "cast": [
+        "吴主任",
+        "高栋"
+      ],
+      "clips": [
+        {
+          "start": 2917,
+          "end": 2928,
+          "adaptation": "吴主任把文件袋递给高栋。"
+        },
+        {
+          "start": 3045,
+          "end": 3050,
+          "adaptation": "高栋拿起文件袋。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "吴主任",
+          "target": "高栋",
+          "item": "文件袋"
+        },
+        {
+          "kind": "use_item",
+          "actor": "高栋",
+          "item": "文件袋"
+        }
+      ]
+    },
+    {
+      "id": "refusal",
+      "tag": "negative",
+      "cast": [
+        "吴主任",
+        "高栋"
+      ],
+      "clips": [
+        {
+          "start": 2917,
+          "end": 2928,
+          "adaptation": "吴主任没有把文件袋交给高栋。"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "conditional",
+      "tag": "negative",
+      "cast": [
+        "高栋"
+      ],
+      "clips": [
+        {
+          "start": 3045,
+          "end": 3050,
+          "adaptation": "如果高栋打开文件袋，会看到什么？"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "ambiguous",
+      "tag": "ambiguous",
+      "cast": [
+        "吴主任",
+        "高栋",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 2917,
+          "end": 2928,
+          "adaptation": "高栋和张一昂同时伸出手。吴主任递给他一个文件袋。"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "pictures",
+      "tag": "indirect",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 27774,
+          "end": 27787
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "张一昂",
+          "item": "照片"
+        }
+      ]
+    },
+    {
+      "id": "pen-cup",
+      "tag": "indirect",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 27899,
+          "end": 27918
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "李茜",
+          "item": "搪瓷杯"
+        }
+      ]
+    },
+    {
+      "id": "another-document",
+      "tag": "indirect",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 28524,
+          "end": 28535
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "李茜",
+          "item": "文件"
+        }
+      ]
+    },
+    {
+      "id": "phone-album",
+      "tag": "ellipsis",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 31989,
+          "end": 32000
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "portrait",
+      "tag": "explicit",
+      "cast": [
+        "宋星",
+        "卢正"
+      ],
+      "clips": [
+        {
+          "start": 40101,
+          "end": 40112
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "宋星",
+          "item": "照片"
+        }
+      ]
+    },
+    {
+      "id": "surveillance",
+      "tag": "indirect",
+      "cast": [
+        "宋星"
+      ],
+      "clips": [
+        {
+          "start": 41243,
+          "end": 41257
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "宋星",
+          "item": "监控视频片段"
+        }
+      ]
+    },
+    {
+      "id": "call-chief",
+      "tag": "indirect",
+      "cast": [
+        "宋星",
+        "张局长"
+      ],
+      "clips": [
+        {
+          "start": 50357,
+          "end": 50373
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "宋星",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "identity",
+      "tag": "ellipsis",
+      "cast": [
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 68202,
+          "end": 68235
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "王瑞军",
+          "item": "证件"
+        }
+      ]
+    },
+    {
+      "id": "secretary-call",
+      "tag": "indirect",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 96531,
+          "end": 96551
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "李茜",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "cash",
+      "tag": "indirect",
+      "cast": [
+        "朱亦飞"
+      ],
+      "clips": [
+        {
+          "start": 103025,
+          "end": 103036
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "朱亦飞",
+          "item": "钱"
+        }
+      ]
+    },
+    {
+      "id": "box",
+      "tag": "indirect",
+      "cast": [
+        "霍正"
+      ],
+      "clips": [
+        {
+          "start": 106733,
+          "end": 106743
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "霍正",
+          "item": "箱子"
+        }
+      ]
+    },
+    {
+      "id": "drive",
+      "tag": "explicit",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 114484,
+          "end": 114490
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "U盘"
+        }
+      ]
+    },
+    {
+      "id": "sim-card",
+      "tag": "ellipsis",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 157360,
+          "end": 157374
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "手机卡"
+        }
+      ]
+    },
+    {
+      "id": "select-photo",
+      "tag": "ellipsis",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 165420,
+          "end": 165430
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "李茜",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "books",
+      "tag": "explicit",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 181824,
+          "end": 181833
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "张一昂",
+          "item": "书"
+        }
+      ]
+    },
+    {
+      "id": "audio",
+      "tag": "indirect",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 189697,
+          "end": 189725
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "张一昂",
+          "item": "音频"
+        }
+      ]
+    },
+    {
+      "id": "evidence-bag",
+      "tag": "explicit",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 207004,
+          "end": 207014
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "张一昂",
+          "item": "物证袋"
+        }
+      ]
+    },
+    {
+      "id": "papers",
+      "tag": "explicit",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 216751,
+          "end": 216760
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "旧报纸"
+        }
+      ]
+    },
+    {
+      "id": "photo-row",
+      "tag": "explicit",
+      "cast": [
+        "朱亦飞"
+      ],
+      "clips": [
+        {
+          "start": 218434,
+          "end": 218443
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "朱亦飞",
+          "item": "照片"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "tag": "explicit",
+      "cast": [
+        "方超",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 223015,
+          "end": 223032
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "名片"
+        }
+      ]
+    },
+    {
+      "id": "answer-phone",
+      "tag": "indirect",
+      "cast": [
+        "胡建仁"
+      ],
+      "clips": [
+        {
+          "start": 228481,
+          "end": 228493
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "胡建仁",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "outside",
+      "tag": "explicit",
+      "cast": [
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 11855,
+          "end": 11865
+        }
+      ],
+      "expected": [
+        {
+          "kind": "exit",
+          "actor": "王瑞军"
+        }
+      ]
+    },
+    {
+      "id": "vehicle",
+      "tag": "explicit",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 20423,
+          "end": 20435
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "方超"
+        }
+      ]
+    },
+    {
+      "id": "wall",
+      "tag": "ellipsis",
+      "cast": [
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 37023,
+          "end": 37038
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "周荣",
+          "destination": "墙边"
+        }
+      ]
+    },
+    {
+      "id": "hurried",
+      "tag": "indirect",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 40475,
+          "end": 40495
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "张一昂"
+        }
+      ]
+    },
+    {
+      "id": "chief-office",
+      "tag": "explicit",
+      "cast": [
+        "李茜",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 46693,
+          "end": 46708
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "李茜",
+          "destination": "张一昂办公室"
+        }
+      ]
+    },
+    {
+      "id": "office",
+      "tag": "explicit",
+      "cast": [
+        "宋星"
+      ],
+      "clips": [
+        {
+          "start": 47347,
+          "end": 47358
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "宋星",
+          "destination": "办公室"
+        }
+      ]
+    },
+    {
+      "id": "hospital",
+      "tag": "ellipsis",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 56282,
+          "end": 56299
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "张一昂",
+          "destination": "病床旁"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "tag": "explicit",
+      "cast": [
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 79267,
+          "end": 79280
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "刘直",
+          "destination": "荒地"
+        }
+      ]
+    },
+    {
+      "id": "doorway",
+      "tag": "explicit",
+      "cast": [
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 93421,
+          "end": 93429
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "王瑞军",
+          "destination": "办公室"
+        }
+      ]
+    },
+    {
+      "id": "suite",
+      "tag": "explicit",
+      "cast": [
+        "朱亦飞"
+      ],
+      "clips": [
+        {
+          "start": 104614,
+          "end": 104627
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "朱亦飞"
+        }
+      ]
+    },
+    {
+      "id": "village",
+      "tag": "explicit",
+      "cast": [
+        "霍正"
+      ],
+      "clips": [
+        {
+          "start": 105159,
+          "end": 105178
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "霍正",
+          "destination": "三江口东面的一片城中村"
+        }
+      ]
+    },
+    {
+      "id": "room",
+      "tag": "indirect",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 110458,
+          "end": 110465
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "李茜",
+          "destination": "屋"
+        }
+      ]
+    },
+    {
+      "id": "scene",
+      "tag": "explicit",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 134110,
+          "end": 134122
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "张一昂",
+          "destination": "现场"
+        }
+      ]
+    },
+    {
+      "id": "call-back",
+      "tag": "explicit",
+      "cast": [
+        "高栋",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 139750,
+          "end": 139771
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "高栋"
+        }
+      ]
+    },
+    {
+      "id": "station",
+      "tag": "indirect",
+      "cast": [
+        "杜聪"
+      ],
+      "clips": [
+        {
+          "start": 145412,
+          "end": 145422
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "杜聪"
+        }
+      ]
+    },
+    {
+      "id": "hotel",
+      "tag": "explicit",
+      "cast": [
+        "霍正"
+      ],
+      "clips": [
+        {
+          "start": 146662,
+          "end": 146668
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "霍正"
+        }
+      ]
+    },
+    {
+      "id": "evidence-room",
+      "tag": "indirect",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 191484,
+          "end": 191497
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "李茜"
+        }
+      ]
+    },
+    {
+      "id": "leaving-town",
+      "tag": "indirect",
+      "cast": [
+        "郎博文"
+      ],
+      "clips": [
+        {
+          "start": 190235,
+          "end": 190251
+        }
+      ],
+      "expected": [
+        {
+          "kind": "exit",
+          "actor": "郎博文"
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "tag": "indirect",
+      "cast": [
+        "杜聪"
+      ],
+      "clips": [
+        {
+          "start": 223182,
+          "end": 223206
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "杜聪"
+        }
+      ]
+    },
+    {
+      "id": "plaza",
+      "tag": "indirect",
+      "cast": [
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 232681,
+          "end": 232696
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "周荣",
+          "destination": "嘉德广场的一角"
+        }
+      ]
+    },
+    {
+      "id": "indoors",
+      "tag": "explicit",
+      "cast": [
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 234902,
+          "end": 234908
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "周荣",
+          "destination": "屋内"
+        }
+      ]
+    },
+    {
+      "id": "two-entrances",
+      "tag": "sequence",
+      "cast": [
+        "方超",
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 20192,
+          "end": 20223
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "方超",
+          "destination": "宾馆"
+        },
+        {
+          "kind": "move",
+          "actor": "方超",
+          "destination": "前台"
+        }
+      ]
+    },
+    {
+      "id": "riverbank",
+      "tag": "sequence",
+      "cast": [
+        "方超",
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 34753,
+          "end": 34777
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "方超",
+          "destination": "河边"
+        },
+        {
+          "kind": "move",
+          "actor": "刘直",
+          "destination": "河边"
+        }
+      ]
+    },
+    {
+      "id": "interview",
+      "tag": "sequence",
+      "cast": [
+        "张一昂",
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 88157,
+          "end": 88170
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "张一昂",
+          "destination": "审讯室"
+        },
+        {
+          "kind": "move",
+          "actor": "王瑞军",
+          "destination": "审讯室"
+        }
+      ]
+    },
+    {
+      "id": "residence",
+      "tag": "sequence",
+      "cast": [
+        "周荣",
+        "胡建仁"
+      ],
+      "clips": [
+        {
+          "start": 217546,
+          "end": 217556
+        }
+      ],
+      "expected": [
+        {
+          "kind": "exit",
+          "actor": "周荣"
+        },
+        {
+          "kind": "exit",
+          "actor": "胡建仁"
+        }
+      ]
+    },
+    {
+      "id": "villa",
+      "tag": "sequence",
+      "cast": [
+        "方超",
+        "刘直",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 219239,
+          "end": 219255
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "方超",
+          "destination": "周荣的庄园别墅背后"
+        },
+        {
+          "kind": "move",
+          "actor": "刘直",
+          "destination": "周荣的庄园别墅背后"
+        }
+      ]
+    },
+    {
+      "id": "both-leave",
+      "tag": "sequence",
+      "cast": [
+        "张一昂",
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 71223,
+          "end": 71240
+        }
+      ],
+      "expected": [
+        {
+          "kind": "exit",
+          "actor": "张一昂"
+        },
+        {
+          "kind": "exit",
+          "actor": "王瑞军"
+        }
+      ]
+    },
+    {
+      "id": "baggage",
+      "tag": "sequence",
+      "cast": [
+        "小正"
+      ],
+      "clips": [
+        {
+          "start": 103064,
+          "end": 103112
+        }
+      ],
+      "expected": [
+        {
+          "kind": "exit",
+          "actor": "小正"
+        },
+        {
+          "kind": "move",
+          "actor": "小正",
+          "destination": "停车场"
+        },
+        {
+          "kind": "use_item",
+          "actor": "小正",
+          "item": "行李箱"
+        },
+        {
+          "kind": "return",
+          "actor": "小正"
+        }
+      ]
+    },
+    {
+      "id": "stored-card",
+      "tag": "pronoun",
+      "cast": [
+        "杜聪"
+      ],
+      "clips": [
+        {
+          "start": 154370,
+          "end": 154418
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "杜聪",
+          "destination": "枫林晚酒店"
+        },
+        {
+          "kind": "move",
+          "actor": "杜聪",
+          "destination": "前台"
+        },
+        {
+          "kind": "use_item",
+          "actor": "杜聪",
+          "item": "储值卡"
+        }
+      ]
+    },
+    {
+      "id": "office-phone",
+      "tag": "pronoun",
+      "cast": [
+        "李茜",
+        "杨威"
+      ],
+      "clips": [
+        {
+          "start": 97471,
+          "end": 97527
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "李茜"
+        },
+        {
+          "kind": "use_item",
+          "actor": "李茜",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "brief",
+      "tag": "explicit",
+      "cast": [
+        "李茜",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 47083,
+          "end": 47097
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "李茜",
+          "target": "张一昂",
+          "item": "资料"
+        }
+      ]
+    },
+    {
+      "id": "pass-phone",
+      "tag": "pronoun",
+      "cast": [
+        "宋星",
+        "周淇",
+        "叶剑"
+      ],
+      "clips": [
+        {
+          "start": 44133,
+          "end": 44154
+        },
+        {
+          "start": 44178,
+          "end": 44189
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "宋星",
+          "item": "手机"
+        },
+        {
+          "kind": "transfer",
+          "actor": "宋星",
+          "target": "周淇",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "handover",
+      "tag": "sequence",
+      "cast": [
+        "张德兵",
+        "方超",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 171620,
+          "end": 171667
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "张德兵",
+          "target": "周荣",
+          "item": "U盘"
+        },
+        {
+          "kind": "use_item",
+          "actor": "周荣",
+          "item": "U盘"
+        }
+      ]
+    },
+    {
+      "id": "metaphor",
+      "tag": "negative",
+      "cast": [
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 49352,
+          "end": 49365
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "conversation",
+      "tag": "negative",
+      "cast": [
+        "宋星"
+      ],
+      "clips": [
+        {
+          "start": 73596,
+          "end": 73602
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "clenched",
+      "tag": "negative",
+      "cast": [
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 30769,
+          "end": 30776
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "habit",
+      "tag": "negative",
+      "cast": [
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 131528,
+          "end": 131543
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "intention",
+      "tag": "negative",
+      "cast": [
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 223033,
+          "end": 223043
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "no-exit",
+      "tag": "negative",
+      "cast": [
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 232835,
+          "end": 232841
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "request",
+      "tag": "negative",
+      "cast": [
+        "陆一波",
+        "周淇"
+      ],
+      "clips": [
+        {
+          "start": 62740,
+          "end": 62782
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "wish",
+      "tag": "negative",
+      "cast": [
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 160554,
+          "end": 160566
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "observer",
+      "tag": "ambiguous",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 31486,
+          "end": 31498
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "unknown-receiver",
+      "tag": "ambiguous",
+      "cast": [
+        "杜聪"
+      ],
+      "clips": [
+        {
+          "start": 154489,
+          "end": 154496
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "delegation",
+      "tag": "negative",
+      "cast": [
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 29173,
+          "end": 29187
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "proposal",
+      "tag": "negative",
+      "cast": [
+        "陈法医"
+      ],
+      "clips": [
+        {
+          "start": 203586,
+          "end": 203611
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "no-telling",
+      "tag": "negative",
+      "cast": [
+        "周淇"
+      ],
+      "clips": [
+        {
+          "start": 63044,
+          "end": 63056
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "thought",
+      "tag": "negative",
+      "cast": [
+        "王瑞军"
+      ],
+      "clips": [
+        {
+          "start": 71012,
+          "end": 71018
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "wallet",
+      "tag": "pronoun",
+      "cast": [
+        "方超"
+      ],
+      "clips": [
+        {
+          "start": 67051,
+          "end": 67059,
+          "adaptation": "方超倒退几步。他掏出钱包，往里瞧了一眼。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "钱包"
+        }
+      ]
+    },
+    {
+      "id": "phone-image",
+      "tag": "pronoun",
+      "cast": [
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 70201,
+          "end": 70213,
+          "adaptation": "张一昂沉默下来。他拿出手机。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "张一昂",
+          "item": "手机"
+        }
+      ]
+    },
+    {
+      "id": "binoculars",
+      "tag": "pronoun",
+      "cast": [
+        "方超",
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 111342,
+          "end": 111361,
+          "adaptation": "方超让刘直安静。前者随即掏出望远镜，仔细确认了一番。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "方超",
+          "item": "望远镜"
+        }
+      ]
+    },
+    {
+      "id": "luggage",
+      "tag": "pronoun",
+      "cast": [
+        "杜聪"
+      ],
+      "clips": [
+        {
+          "start": 146037,
+          "end": 146043,
+          "adaptation": "杜聪面前摆着一只行李箱。他小心地打开了它。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "use_item",
+          "actor": "杜聪",
+          "item": "行李箱"
+        }
+      ]
+    },
+    {
+      "id": "glass",
+      "tag": "pronoun",
+      "cast": [
+        "李茜",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 109967,
+          "end": 109976,
+          "adaptation": "李茜伸出手。周荣面前的酒杯已经空了。他把它还给了她。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "周荣",
+          "target": "李茜",
+          "item": "酒杯"
+        }
+      ]
+    },
+    {
+      "id": "usb-return",
+      "tag": "pronoun",
+      "cast": [
+        "方超",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 235711,
+          "end": 235722,
+          "adaptation": "方超的手里有一只U盘。周荣摊开手掌。方超把它递给了他。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "transfer",
+          "actor": "方超",
+          "target": "周荣",
+          "item": "U盘"
+        }
+      ]
+    },
+    {
+      "id": "returned-pair",
+      "tag": "sequence",
+      "cast": [
+        "方超",
+        "刘直"
+      ],
+      "clips": [
+        {
+          "start": 225138,
+          "end": 225157,
+          "adaptation": "方超先回到了紫蝴蝶宾馆。刘直随后也回来了。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "方超"
+        },
+        {
+          "kind": "return",
+          "actor": "刘直"
+        }
+      ]
+    },
+    {
+      "id": "departures",
+      "tag": "sequence",
+      "cast": [
+        "方庸",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 37947,
+          "end": 37956,
+          "adaptation": "方庸转身离开。周荣也跟着走出了大门。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "exit",
+          "actor": "方庸"
+        },
+        {
+          "kind": "exit",
+          "actor": "周荣"
+        }
+      ]
+    },
+    {
+      "id": "reception",
+      "tag": "pronoun",
+      "cast": [
+        "朱亦飞",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 218413,
+          "end": 218426,
+          "adaptation": "朱亦飞和周荣约在别墅见面。朱亦飞准时抵达那里。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "move",
+          "actor": "朱亦飞",
+          "destination": "别墅"
+        }
+      ]
+    },
+    {
+      "id": "appointment",
+      "tag": "knowledge",
+      "cast": [
+        "杨威",
+        "宋星"
+      ],
+      "clips": [
+        {
+          "start": 118285,
+          "end": 118298,
+          "adaptation": "杨威把见面地点告诉宋星。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "learn",
+          "actor": "宋星",
+          "source_character": "杨威",
+          "secret": "见面地点"
+        }
+      ]
+    },
+    {
+      "id": "camera-message",
+      "tag": "knowledge",
+      "cast": [
+        "李茜",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 86586,
+          "end": 86600,
+          "adaptation": "李茜把车辆行踪透露给张一昂。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "learn",
+          "actor": "张一昂",
+          "source_character": "李茜",
+          "secret": "车辆行踪"
+        }
+      ]
+    },
+    {
+      "id": "honor",
+      "tag": "knowledge",
+      "cast": [
+        "高栋",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 139836,
+          "end": 139853,
+          "adaptation": "高栋拨通了张一昂的电话。他向对方透露了评功消息。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "learn",
+          "actor": "张一昂",
+          "source_character": "高栋",
+          "secret": "评功消息"
+        }
+      ]
+    },
+    {
+      "id": "vehicle-report",
+      "tag": "knowledge",
+      "cast": [
+        "胡建仁",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 221412,
+          "end": 221441,
+          "adaptation": "周荣盯着胡建仁。胡建仁把车损情况告知周荣。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "learn",
+          "actor": "周荣",
+          "source_character": "胡建仁",
+          "secret": "车损情况"
+        }
+      ]
+    },
+    {
+      "id": "missing-drive",
+      "tag": "knowledge",
+      "cast": [
+        "张德兵",
+        "周荣"
+      ],
+      "clips": [
+        {
+          "start": 168781,
+          "end": 168795,
+          "adaptation": "张德兵得到了搜查结果。周荣示意他说下去。张德兵把这件事告诉了周荣。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "learn",
+          "actor": "周荣",
+          "source_character": "张德兵",
+          "secret": "搜查结果"
+        }
+      ]
+    },
+    {
+      "id": "intel",
+      "tag": "sequence",
+      "cast": [
+        "张一昂",
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 165084,
+          "end": 165118,
+          "adaptation": "张一昂回到办公室。李茜把调查进展告诉张一昂。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "return",
+          "actor": "张一昂"
+        },
+        {
+          "kind": "learn",
+          "actor": "张一昂",
+          "source_character": "李茜",
+          "secret": "调查进展"
+        }
+      ]
+    },
+    {
+      "id": "late-message",
+      "tag": "knowledge",
+      "cast": [
+        "李茜",
+        "张一昂"
+      ],
+      "clips": [
+        {
+          "start": 201020,
+          "end": 201028,
+          "adaptation": "张一昂在等李茜的消息。她把离开小区的时间告诉了他。"
+        }
+      ],
+      "expected": [
+        {
+          "kind": "learn",
+          "actor": "张一昂",
+          "source_character": "李茜",
+          "secret": "离开小区的时间"
+        }
+      ]
+    },
+    {
+      "id": "hypothetical",
+      "tag": "negative",
+      "cast": [
+        "张一昂",
+        "李茜"
+      ],
+      "clips": [
+        {
+          "start": 134022,
+          "end": 134034,
+          "adaptation": "假如李茜把这条消息告诉张一昂，情况会怎样？"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "speaker",
+      "tag": "negative",
+      "cast": [
+        "周荣",
+        "胡建仁"
+      ],
+      "clips": [
+        {
+          "start": 229919,
+          "end": 229927,
+          "adaptation": "周荣说：“胡建仁已经把手机还给我了。”"
+        }
+      ],
+      "expected": []
+    }
+  ],
+  "scenes": [
+    {
+      "chapter": "第二章",
+      "location": "办公室",
+      "cast": [
+        "吴主任",
+        "高栋"
+      ],
+      "clip": {
+        "start": 2917,
+        "end": 2928,
+        "adaptation": "吴主任把文件袋递给高栋。"
+      },
+      "goal": "递交材料",
+      "conflict": "收件人正急于确认进展",
+      "props": [
+        "文件袋"
+      ],
+      "dialogue": "高厅长，您要的东西都在这里了。"
+    },
+    {
+      "chapter": "第二章",
+      "location": "办公室",
+      "cast": [
+        "高栋"
+      ],
+      "clip": {
+        "start": 3045,
+        "end": 3050,
+        "adaptation": "高栋拿起文件袋，取出材料。"
+      },
+      "goal": "核实材料来源",
+      "conflict": "举报人的线索有限",
+      "props": [
+        "文件袋"
+      ],
+      "dialogue": "资料我得再看一遍。"
+    },
+    {
+      "chapter": "第三章",
+      "location": "公安局",
+      "cast": [
+        "张一昂"
+      ],
+      "clip": {
+        "start": 9215,
+        "end": 9233,
+        "adaptation": "张一昂来到公安局，站在单位的布告栏前。"
+      },
+      "goal": "核对身份",
+      "conflict": "需要辨认照片上的人",
+      "props": [
+        "照片"
+      ],
+      "dialogue": "先把这几张照片逐一核实。"
+    }
+  ],
+  "tasks": [
+    {
+      "id": "camera",
+      "goal": "给第三场增加镜头提示，其他场景不改",
+      "route": "direct",
+      "checks": {
+        "scene-3": [
+          "camera"
+        ]
+      }
+    },
+    {
+      "id": "same-chapter",
+      "goal": "给第一场和第二场增加镜头提示，不改第三场",
+      "route": "single",
+      "checks": {
+        "scene-1": [
+          "camera"
+        ],
+        "scene-2": [
+          "camera"
+        ]
+      }
+    },
+    {
+      "id": "downstream",
+      "goal": "加强第一场冲突，其他场景不改",
+      "route": "team",
+      "checks": {
+        "scene-1": [
+          "conflict"
+        ]
+      }
+    },
+    {
+      "id": "cross-chapter",
+      "goal": "给第二场和第三场增加镜头提示，不改第一场",
+      "route": "team",
+      "checks": {
+        "scene-2": [
+          "camera"
+        ],
+        "scene-3": [
+          "camera"
+        ]
+      }
+    },
+    {
+      "id": "compound",
+      "goal": "给第三场增加镜头提示并加强冲突，其他场景不改",
+      "route": "single",
+      "checks": {
+        "scene-3": [
+          "camera",
+          "conflict"
+        ]
+      }
+    },
+    {
+      "id": "impact",
+      "goal": "分析第一场的剧情影响",
+      "route": "inspect",
+      "checks": {},
+      "affected": [
+        "scene-2"
+      ]
+    }
+  ]
+}

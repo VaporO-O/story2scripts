@@ -27,6 +27,8 @@ from ..scene_review import review_scenes_report
 from ..screenplay import Screenplay
 from ..security import redact_secrets
 from .dataset import load_datasets
+from .checkpoints import _write_checkpoint, _load_checkpoint, _read_checkpoint, _shared_checkpoint_config
+from .reporting import estimate_cost
 from .models import (
     AttributionMetrics,
     BehaviorMetrics,
@@ -43,7 +45,6 @@ from .scoring import EvaluationDataError, score_behavior, score_output, score_so
 from .statistics import summarize_values
 
 VARIANTS = ("fixed_pipeline", "single_agent", "multi_agent")
-CHECKPOINT_VERSION = "2"
 
 
 def _clone(screenplay: Screenplay) -> Screenplay:
@@ -62,13 +63,7 @@ def _usage() -> dict:
 
 
 def _estimated_cost(usage: dict, pricing: TokenPricing | None) -> float | None:
-    if pricing is None:
-        return None
-    cost = (
-        usage["prompt_tokens"] * pricing.input_per_million
-        + usage["completion_tokens"] * pricing.output_per_million
-    ) / 1_000_000
-    return round(cost, 8)
+    return estimate_cost(usage["prompt_tokens"], usage["completion_tokens"], pricing)
 
 
 def _score_summary(summary: dict) -> tuple[float, int, int]:
@@ -674,71 +669,6 @@ def _dataset_case_config(dataset, case: EvalCase) -> dict:
         "case_id": case.id,
         "case_fingerprint": _case_fingerprint(case),
     }
-
-
-def _checkpoint_case_payload(case: CaseReport) -> dict:
-    payload = case.model_dump(mode="json")
-    payload["source_text"] = case.source_text
-    for name, row in case.variants.items():
-        payload["variants"][name]["screenplay"] = (
-            row.screenplay.model_dump(mode="json") if row.screenplay is not None else None
-        )
-    return payload
-
-
-def _write_checkpoint(
-    path: Path,
-    config: dict,
-    cases: list[CaseReport],
-    failures: list[EvalFailure],
-) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {
-        "checkpoint_version": CHECKPOINT_VERSION,
-        "config": config,
-        "cases": [_checkpoint_case_payload(case) for case in cases],
-        "failures": [failure.model_dump(mode="json") for failure in failures],
-    }
-    temporary = path.with_name(f"{path.name}.tmp")
-    temporary.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    temporary.replace(path)
-
-
-def _load_checkpoint(
-    path: Path, expected_config: dict
-) -> tuple[list[CaseReport], list[EvalFailure]]:
-    config, cases, failures = _read_checkpoint(path)
-    if config != expected_config:
-        raise ValueError("评测 checkpoint 配置与本次运行不一致，不能恢复。")
-    return cases, failures
-
-
-def _read_checkpoint(path: Path) -> tuple[dict, list[CaseReport], list[EvalFailure]]:
-    if not path.is_file():
-        raise ValueError(f"找不到评测 checkpoint：{path}")
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"评测 checkpoint 无法读取：{path}") from exc
-    if payload.get("checkpoint_version") != CHECKPOINT_VERSION:
-        raise ValueError(f"评测 checkpoint 版本不受支持：{path}")
-    config = payload.get("config")
-    if not isinstance(config, dict):
-        raise ValueError(f"评测 checkpoint 缺少运行配置：{path}")
-    try:
-        cases = [CaseReport.model_validate(item) for item in payload.get("cases", [])]
-        failures = [
-            EvalFailure.model_validate(item) for item in payload.get("failures", [])
-        ]
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"评测 checkpoint 内容无效：{path}") from exc
-    return config, cases, failures
-
-
-def _shared_checkpoint_config(config: dict) -> dict:
-    return {key: value for key, value in config.items() if key != "datasets"}
 
 
 def merge_checkpoints(

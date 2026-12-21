@@ -135,7 +135,7 @@ h2 {
 
 .metadata {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   padding: 18px 22px;
   border-bottom: 1px solid var(--line);
@@ -162,6 +162,23 @@ select {
 select {
   min-height: 38px;
 }
+
+.metadata-wide { grid-column: 1 / -1; }
+#creativeGoalInput {
+  display: block;
+  margin-top: 7px;
+  padding: 8px 10px;
+  height: 60px;
+  min-height: 60px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  font: 13px/1.6 var(--font-sans);
+}
+#creativeGoalInput:focus { outline: 2px solid var(--accent); }
+#creativeHint { margin: -4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.creative-summary { margin-top: 10px; font-size: 13px; overflow-wrap: anywhere; }
+.creative-summary summary { cursor: pointer; color: var(--accent-strong); }
+.creative-summary p { line-height: 1.6; margin-bottom: 0; white-space: pre-wrap; }
 
 /* 左右两栏同高（grid 默认 stretch），右栏现在跟着视口长高，
    左栏若维持固定高度就会在页脚下方留出一块死白。 */
@@ -415,6 +432,21 @@ textarea {
   gap: 8px;
   flex-wrap: wrap;
   margin-bottom: 14px;
+}
+
+.subnav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+}
+.subnav .view-button { border-radius: 7px; padding: 8px 14px; }
+.subnav .view-button:not(.is-active):hover { background: var(--panel-soft); }
+.subnav.hidden, #studioTabs.hidden, [data-graph-filter][hidden], #studioJobs.hidden { display: none; }
+#jobHistory .agent-session-row { flex-wrap: wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .view-nav { display: grid; grid-template-columns: 1fr 1fr; }
+  .subnav .view-button { padding-inline: 8px; }
 }
 
 .view-nav-button {
@@ -1364,10 +1396,6 @@ textarea {
 
 /* ---------------------------------------------- 多智能体协作面板 */
 
-.team-panel .section-heading p {
-  max-width: 620px;
-}
-
 .agent-step-role {
   padding: 1px 8px;
   font-size: 11px;
@@ -1821,14 +1849,25 @@ textarea {
 .knowledge-evidence h3 { margin: 0 0 8px; font-size: 15px; }
 .knowledge-evidence blockquote { margin: 0; white-space: pre-wrap; line-height: 1.8; }
 
-.plot-panel { display: grid; gap: 14px; margin-top: 18px; }
+.plot-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
 .plot-panel.hidden { display: none; }
+.plot-steps { display: flex; padding: 0; margin: 0; list-style: none; color: var(--muted); font-size: 13px; }
+.plot-steps li { flex: 1; text-align: center; padding: 8px 0; border-bottom: 2px solid var(--line); }
+.plot-steps [aria-current] { border-color: var(--accent); color: var(--accent-strong); font-weight: 700; }
+.plot-card { background: var(--panel); border: 1px solid var(--line); padding: 16px; border-radius: 8px; overflow-wrap: anywhere; scroll-margin: 18px; }
+.plot-card:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.plot-card h3 { margin: 0 0 8px; font-size: 16px; }
+.plot-card > details, .plot-changes { margin: 12px 0; border-block: 1px solid var(--line); }
+.plot-card > details > summary, .plot-changes > summary { cursor: pointer; color: var(--accent-strong); padding: 12px 0; font-weight: 600; }
+#plotPlanPreview, .plot-change-list { max-height: 42vh; overflow: auto; }
+#plotGenerateButton:disabled { cursor: not-allowed; }
+#plotStatus { font-family: var(--font-sans); overflow-wrap: anywhere; }
 .plot-panel textarea { height: 110px; min-height: 90px; width: 100%; border: 1px solid var(--line); border-radius: 8px; }
 .plot-panel label { display: grid; gap: 6px; font-size: 13px; }
 .plot-panel .button-row { flex-wrap: wrap; }
 .plot-panel p { margin: 6px 0; line-height: 1.7; }
 .plot-panel select { max-width: 100%; }
-.plot-panel .rewrite-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.plot-panel .rewrite-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .plot-panel input { min-width: 0; width: 100%; }
 .plot-budget { color: var(--muted); font-size: 13px; }
 .plot-budget .rewrite-fields { margin-top: 12px; }
@@ -1840,16 +1879,19 @@ textarea {
 .plot-compare pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; background: var(--panel); padding: 12px; }
 @media (max-width: 900px) { .plot-compare, .plot-panel .rewrite-fields { grid-template-columns: 1fr; } }
 /* Plot event editor and proof inspection. */
-.plot-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 12px 0; }
-.plot-options label { display: grid; gap: 5px; }
-.plot-options .hidden { display: none; }
 .plot-panel .plot-ledger { width: 100%; min-height: 260px; margin: 12px 0; font-family: monospace; font-size: 12px; }
+#plotRepairs:focus { outline: none; }
+.plot-repair, .plot-repaired { padding: 14px; border-radius: 8px; margin-top: 12px; font-size: 14px; }
+.plot-repair { border: 1px solid #e6c887; background: #fffbef; }
+.plot-repaired { border: 1px solid #b5ddce; background: #f2fbf6; }
+.plot-repair summary, .plot-repaired summary { cursor: pointer; font-weight: 700; line-height: 1.5; }
+.plot-panel .plot-repair textarea { background: white; color: var(--ink); min-height: 70px; height: 76px; padding: 10px; resize: vertical; font: inherit; }
+.plot-panel .plot-repair label { margin: 12px 0 6px; }
+.plot-repair blockquote { border-left: 3px solid #e6c887; margin: 10px 0; padding-left: 10px; line-height: 1.6; }
+.plot-repair .button-row { margin-top: 10px; }
 .plot-panel .plot-confirm { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0; }
-.plot-panel .plot-confirm input { width: auto; margin-top: 4px; flex-shrink: 0; }
+.plot-panel .plot-confirm input { width: 17px; height: 17px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
 .plot-assumption { border-left: 3px solid #b88032; padding-left: 8px; margin: 8px 0; }
-.creative-settings { margin: 14px 0; padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
-.creative-settings > label { display: grid; gap: 6px; margin: 10px 0; }
-.creative-settings textarea { min-height: 90px; height: 90px; }
 .studio-panel { max-width: 1440px; }
 .studio-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
 .studio-toolbar > label { display: grid; gap: 6px; min-width: 130px; }
@@ -1885,13 +1927,10 @@ textarea {
 .emotion-arc { display: flex; align-items: center; gap: 10px; padding: 12px 0; overflow-x: auto; }
 .emotion-stop { white-space: nowrap; padding: 7px; border-bottom: 2px solid #a5b4fc; }
 .emotion-stop + .emotion-stop::before { content: "→ "; color: #64748b; }
-.speech-voices { display: grid; gap: 10px; }
-.voice-row { display: grid; grid-template-columns: 110px minmax(170px,1fr) 40px 75px 40px 75px; align-items: center; gap: 8px; }
-.voice-row input { width: 75px; }
 .studio-check { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
 .studio-check input, .studio-toolbar input[type="checkbox"] { width: auto; }
-#speechCurrent { padding: 12px; margin-top: 12px; background: #f1f5f9; border-radius: 6px; }
-@media (max-width: 900px) { .studio-columns, .studio-editor-layout { grid-template-columns: 1fr; } .voice-row { grid-template-columns: 1fr 1fr; } .structure-row { grid-template-columns: 1fr; } .studio-toolbar select { max-width: 100%; } }
+@media (max-width: 900px) { .studio-columns, .studio-editor-layout { grid-template-columns: 1fr; } .structure-row { grid-template-columns: 1fr; } .studio-toolbar select { max-width: 100%; } }
 .studio-job-panel { padding: 12px 16px; margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; }
 .studio-job-panel progress { width: 100%; height: 8px; margin: 6px 0 12px; accent-color: #2563eb; }
+.studio-job-panel > summary { cursor: pointer; font-weight: 600; }
 .studio-job-panel details { margin-top: 12px; }

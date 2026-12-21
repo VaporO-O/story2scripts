@@ -6,7 +6,7 @@
     yaml = "",
     workbenchYaml = "",
     revision = null,
-    currentTab = "graph",
+    currentTab = "editor",
     projectionId = 0;
   let draftId = "",
     draftVersion = 0,
@@ -14,16 +14,10 @@
     savedHash = "",
     committing = false;
   let sourceEpoch = 0,
-    templateList = [],
-    templateEnabled = false,
     editorBusy = false;
   let emotions = [],
     emotionHash = "",
-    emotionYaml = "",
-    speechGeneration = 0,
-    utterance = null;
-  let voiceChoices = {},
-    speechSnapshot = "";
+    emotionYaml = "";
   const queuedSaves = new Set();
   const jobStorageKey = "story2script.studio.lastJob";
   let currentJob = null,
@@ -146,6 +140,7 @@
       screenplay: structuredClone(script),
       yaml_text: parameters.yaml_text,
     };
+    $("studioJobs").open = true;
     currentJob = { status: "queued", job_id: "" };
     jobPolling = true;
     jobButtons();
@@ -230,7 +225,7 @@
         emotions = data.notes;
         emotionHash = data.hash;
         emotionYaml = yaml;
-        await showTab("voices");
+        await showTab("emotions");
         renderEmotion();
       } else {
         accept(data);
@@ -337,13 +332,6 @@
       $("studioCharacter").value = character;
   }
 
-  function stopSpeech(note = "朗读已停止。") {
-    speechGeneration += 1;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-    utterance = null;
-    $("speechCurrent").textContent = note;
-  }
-
   function accept(result, preserveEditor = false) {
     script = result.screenplay;
     yaml = result.yaml_text;
@@ -352,7 +340,6 @@
     emotionHash = "";
     emotionYaml = "";
     emotions = [];
-    stopSpeech("剧本已更新，朗读已停止。请重新开始。");
     committing = true;
     latestReviewReport = null;
     if (preserveEditor) {
@@ -365,7 +352,6 @@
     renderTree();
     if (!preserveEditor) renderEditor();
     renderEmotion();
-    renderVoices();
     if (currentTab === "graph") refreshProjection();
   }
 
@@ -379,7 +365,6 @@
     sceneOptions();
     renderTree();
     renderEditor();
-    renderVoices();
     renderEmotion();
   }
 
@@ -392,7 +377,6 @@
       return;
     }
     sourceEpoch += 1;
-    stopSpeech();
     const source = $("studioSource").value;
     if (source === "current") {
       if (!latestScreenplay) return status("请先生成或校验剧本。", true);
@@ -421,7 +405,6 @@
     sceneOptions();
     renderTree();
     renderEditor();
-    renderVoices();
     renderEmotion();
     status(
       `${source === "current" ? "当前工作稿" : source === "candidate" ? "候选版本（只读）" : "候选原稿（只读）"} · ${script?.title || ""}${script?.editing?.status === "needs_check" ? " · 编辑后待核验" : ""}`,
@@ -448,12 +431,11 @@
         b.classList.toggle("is-active", b.dataset.studioTab === tab),
       );
     if (tab === "graph") refreshProjection();
-    if (tab === "editor") {
+    if (tab === "editor" && script) {
       renderTree();
       renderEditor();
     }
-    if (tab === "voices") {
-      renderVoices();
+    if (tab === "emotions") {
       if (!emotions.length) readEmotions("annotated");
     }
     if (tab === "files") listDrafts();
@@ -1312,44 +1294,6 @@
     }
   }
 
-  function creativeBrief() {
-    if (!templateEnabled) return null;
-    const selected = templateList.find(
-      (b) =>
-        `${b.template_id}:${b.template_version}` ===
-        $("creativeTemplate").value,
-    );
-    return {
-      template_id: selected?.template_id || "custom",
-      template_version: selected?.template_version || 1,
-      name: $("creativeName").value.trim() || "我的改编风格",
-      tone: $("creativeTone").value,
-      pacing: $("creativePacing").value,
-      fidelity: $("creativeFidelity").value,
-      instructions: $("creativeInstructions").value,
-    };
-  }
-  async function loadTemplates() {
-    try {
-      const data = await api("templates");
-      templateList = data.templates;
-      const chosen = $("creativeTemplate").value;
-      $("creativeTemplate").replaceChildren(
-        new Option("沿用默认改编风格", ""),
-        ...templateList.map(
-          (b) =>
-            new Option(
-              `${b.name} · v${b.template_version}`,
-              `${b.template_id}:${b.template_version}`,
-            ),
-        ),
-      );
-      $("creativeTemplate").value = chosen;
-    } catch (e) {
-      $("creativeStatus").textContent = e.message;
-    }
-  }
-
   async function readEmotions(mode) {
     try {
       await flushEditors();
@@ -1464,157 +1408,6 @@
     void emotionHash;
   }
 
-  function getVoices() {
-    return "speechSynthesis" in window
-      ? window.speechSynthesis.getVoices()
-      : [];
-  }
-  function renderVoices() {
-    const box = $("speechVoices");
-    box.replaceChildren();
-    if (!script) return;
-    const supported =
-      "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-    if (!supported) {
-      $("speechStatus").textContent =
-        "此浏览器不支持语音朗读，请使用支持 Web Speech 的浏览器。";
-      $("speechPlay").disabled = true;
-      return;
-    }
-    $("speechPlay").disabled = false;
-    const voices = getVoices();
-    $("speechStatus").textContent = voices.length
-      ? `检测到 ${voices.length} 种设备声线；声线可能由浏览器本地或在线语音服务提供。`
-      : "暂未枚举到声线，将尝试浏览器默认中文语音；若无法发声，可换用系统浏览器或安装中文语音。";
-    for (const c of [
-      { id: "narrator", name: "动作旁白" },
-      ...script.characters,
-    ]) {
-      const stored = voiceChoices[c.id];
-      const setting =
-        stored && typeof stored === "object"
-          ? stored
-          : { voice: "", rate: 1, pitch: 1 };
-      setting.rate = Math.min(2, Math.max(0.5, Number(setting.rate) || 1));
-      setting.pitch = Math.min(
-        2,
-        Math.max(
-          0,
-          Number.isFinite(Number(setting.pitch)) ? Number(setting.pitch) : 1,
-        ),
-      );
-      voiceChoices[c.id] = setting;
-      const row = node("div", "", "voice-row"),
-        label = node("strong", c.name),
-        select = node("select");
-      select.setAttribute("aria-label", `${c.name}声线`);
-      select.add(new Option("默认中文声线", ""));
-      for (const v of voices)
-        select.add(
-          new Option(
-            `${v.name} · ${v.lang}${v.localService ? " · 本地" : ""}`,
-            v.voiceURI,
-          ),
-        );
-      select.value = setting.voice;
-      const rate = node("input"),
-        pitch = node("input");
-      for (const [input, key, min, max] of [
-        [rate, "rate", 0.5, 2],
-        [pitch, "pitch", 0, 2],
-      ]) {
-        input.type = "number";
-        input.min = min;
-        input.max = max;
-        input.step = 0.1;
-        input.value = setting[key];
-        input.setAttribute(
-          "aria-label",
-          `${c.name}${key === "rate" ? "语速" : "音高"}`,
-        );
-        input.addEventListener("change", () => {
-          setting[key] = Math.min(max, Math.max(min, Number(input.value) || 1));
-          persistVoices();
-        });
-      }
-      select.onchange = () => {
-        setting.voice = select.value;
-        persistVoices();
-      };
-      row.append(
-        label,
-        select,
-        node("span", "语速"),
-        rate,
-        node("span", "音高"),
-        pitch,
-      );
-      box.append(row);
-    }
-  }
-  function persistVoices() {
-    try {
-      localStorage.setItem(
-        "story2script.studio.voices",
-        JSON.stringify(voiceChoices),
-      );
-    } catch {
-      /* optional */
-    }
-  }
-  async function playSpeech() {
-    try {
-      await flushEditors();
-    } catch (e) {
-      status(e.message, true);
-      return;
-    }
-    if (!script || !("speechSynthesis" in window)) return;
-    stopSpeech("");
-    speechSnapshot = yaml;
-    const generation = speechGeneration;
-    const scenes =
-      $("speechScope").value === "all" ? script.scenes : [selectedScene()];
-    const queue = window.StorySpeech.buildSpeechQueue(
-      scenes.filter(Boolean),
-      $("speechActions").checked,
-    );
-    let index = 0;
-    function next() {
-      if (generation !== speechGeneration || speechSnapshot !== yaml) return;
-      if (index >= queue.length) {
-        utterance = null;
-        $("speechCurrent").textContent = "朗读完成。";
-        return;
-      }
-      const line = queue[index++],
-        settings = voiceChoices[line.role] || { rate: 1, pitch: 1 };
-      utterance = new SpeechSynthesisUtterance(line.text);
-      const voices = getVoices();
-      utterance.voice =
-        voices.find((v) => v.voiceURI === settings.voice) ||
-        voices.find((v) => v.lang.startsWith("zh")) ||
-        null;
-      utterance.lang = utterance.voice?.lang || "zh-CN";
-      utterance.rate = settings.rate || 1;
-      utterance.pitch = settings.pitch ?? 1;
-      utterance.volume = Math.min(
-        1,
-        Math.max(0, Number($("speechVolume").value)),
-      );
-      $("speechCurrent").textContent =
-        `${index}/${queue.length} · ${line.scene} · ${line.role === "narrator" ? "旁白" : valueName(line.role)}：${line.text}`;
-      utterance.onend = next;
-      utterance.onerror = (e) => {
-        if (generation !== speechGeneration) return;
-        $("speechCurrent").textContent =
-          `朗读中断：${e.error}。可更换声线后重试。`;
-      };
-      window.speechSynthesis.speak(utterance);
-    }
-    next();
-  }
-
   async function exportFile(format, print = false) {
     if (!script || !yaml) return status("请先载入剧本。", true);
     if (editable() && yamlOutput.value !== workbenchYaml)
@@ -1659,14 +1452,12 @@
   }
 
   window.Studio = {
-    creativeBrief,
     currentYaml: () => workbenchYaml,
     onScriptChanged(next, text) {
       if (committing) return;
       workbenchYaml = text;
       const previous = yaml;
       sourceEpoch += 1;
-      stopSpeech("剧本已更新，请重新开始朗读。");
       if (previous !== text) {
         draftId = "";
         draftVersion = 0;
@@ -1681,7 +1472,6 @@
         sceneOptions();
         renderTree();
         renderEditor();
-        renderVoices();
         renderEmotion();
         if (
           currentTab === "graph" &&
@@ -1727,15 +1517,21 @@
       article.append(b, host);
     },
   };
-  $("viewStudioButton").onclick = () => {
-    setActiveView("studio");
+  async function openStudio(graph) {
     try {
-      if (editable()) syncFromWorkbench();
-      showTab(currentTab);
+      await flushEditors();
+      setActiveView(graph ? "graph" : "studio");
+      if (editable() && latestScreenplay && yamlOutput.value.trim()) syncFromWorkbench();
+      const tab = graph ? "graph" : "editor";
+      await showTab(tab);
+      if (!script) status("请先生成或校验剧本，也可以从编辑与导出中载入已有草稿。");
+      else if (editable()) status("正在查看当前工作稿。");
     } catch (e) {
       status(e.message, true);
     }
-  };
+  }
+  $("viewStudioButton").onclick = () => openStudio(false);
+  $("viewGraphButton").onclick = () => openStudio(true);
   $("studioRefresh").onclick = async () => {
     try {
       await validateYaml();
@@ -1851,87 +1647,8 @@
       .then(() => status("已另存为独立草稿。"))
       .catch((e) => status(e.message, true));
   $("studioListDrafts").onclick = listDrafts;
-  $("creativeTemplate").onchange = () => {
-    const b = templateList.find(
-      (v) =>
-        `${v.template_id}:${v.template_version}` ===
-        $("creativeTemplate").value,
-    );
-    templateEnabled = !!b;
-    if (!b) return;
-    $("creativeName").value = b.name;
-    $("creativeTone").value = b.tone;
-    $("creativePacing").value = b.pacing;
-    $("creativeFidelity").value = b.fidelity;
-    $("creativeInstructions").value = b.instructions;
-  };
-  for (const id of [
-    "creativeName",
-    "creativeTone",
-    "creativePacing",
-    "creativeFidelity",
-    "creativeInstructions",
-  ])
-    $(id).addEventListener("input", () => {
-      templateEnabled = true;
-    });
-  $("saveCreativeTemplate").onclick = async () => {
-    try {
-      templateEnabled = true;
-      const b = await api("templates", creativeBrief());
-      await loadTemplates();
-      $("creativeTemplate").value = `${b.template_id}:${b.template_version}`;
-      $("creativeStatus").textContent =
-        `已保存 ${b.name} v${b.template_version}；旧剧本继续保留原模板快照。`;
-    } catch (e) {
-      $("creativeStatus").textContent = e.message;
-    }
-  };
-  $("applyCreativeBrief").onclick = async () => {
-    try {
-      $("studioSource").value = "current";
-      syncFromWorkbench();
-      templateEnabled = true;
-      accept(await safeEdit({ creative_brief: creativeBrief() }));
-      await saveDraft();
-      $("creativeStatus").textContent =
-        "偏好已保存，后续 AI 润色与剧情改写会使用；现有正文未自动重写。";
-    } catch (e) {
-      $("creativeStatus").textContent = e.message;
-    }
-  };
   $("emotionAnnotated").onclick = () => readEmotions("annotated");
   $("emotionAI").onclick = () => readEmotions("ai");
-  $("speechPlay").onclick = playSpeech;
-  $("speechPause").onclick = () => {
-    window.speechSynthesis?.pause();
-    if (utterance)
-      $("speechCurrent").textContent =
-        "已暂停 · " + $("speechCurrent").textContent.replace(/^已暂停 · /, "");
-  };
-  $("speechResume").onclick = () => {
-    window.speechSynthesis?.resume();
-    $("speechCurrent").textContent = $("speechCurrent").textContent.replace(
-      /^已暂停 · /,
-      "",
-    );
-  };
-  $("speechStop").onclick = () => stopSpeech();
-  if ("speechSynthesis" in window)
-    window.speechSynthesis.addEventListener("voiceschanged", renderVoices);
-  try {
-    voiceChoices = JSON.parse(
-      localStorage.getItem("story2script.studio.voices") || "{}",
-    );
-    if (
-      !voiceChoices ||
-      Array.isArray(voiceChoices) ||
-      typeof voiceChoices !== "object"
-    )
-      voiceChoices = {};
-  } catch {
-    voiceChoices = {};
-  }
   document
     .querySelectorAll("[data-studio-export]")
     .forEach((b) => (b.onclick = () => exportFile(b.dataset.studioExport)));
@@ -1949,12 +1666,10 @@
     }
   });
   window.addEventListener("beforeunload", (e) => {
-    window.speechSynthesis?.cancel();
     if ([...queuedSaves].some((s) => s.form?.isConnected && s.dirty())) {
       e.preventDefault();
       e.returnValue = "";
     }
   });
-  loadTemplates();
   void savedHash;
 })();

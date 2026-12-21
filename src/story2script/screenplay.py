@@ -1,15 +1,23 @@
 import json
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from .plot_state import PlotContinuity
 from .creative_models import CreativeBrief, SceneGroup, EditingState
 
 
-AdaptationType = Literal["短剧", "影视剧", "舞台剧", "广播剧", "分镜脚本"]
-SUPPORTED_ADAPTATION_TYPES: tuple[AdaptationType, ...] = (
+AdaptationType = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        min_length=1,
+        max_length=80,
+        pattern=r"^[^\x00-\x1f\x7f\u0085\u2028\u2029]+$",
+    ),
+]
+PRESET_ADAPTATION_TYPES: tuple[AdaptationType, ...] = (
     "短剧",
     "影视剧",
     "舞台剧",

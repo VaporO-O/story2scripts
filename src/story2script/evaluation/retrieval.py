@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import time
 from pathlib import Path
 from typing import Literal
@@ -13,6 +12,7 @@ from ..metrics import metrics
 from ..parser import parse_chapters
 from ..rag import build_story_knowledge
 from ..story_qa import answer_story_question
+from .reporting import write_pair
 
 
 class RetrievalQuestion(BaseModel):
@@ -160,8 +160,6 @@ def run_retrieval_eval(
     report = {"version": "1", "datasets": paths, "mode": mode, "top_k": top_k,
               "answers_evaluated": answers, "summary": summaries, "questions": rows}
     prefix = Path(output)
-    prefix.parent.mkdir(parents=True, exist_ok=True)
-    prefix.with_suffix(".json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     lines = ["# RAG 检索评测", "", f"模式：{mode}；top-k：{top_k}；答案评测：{answers}",
              "按原文证据计算排名；无答案题不计入 Recall/MRR。空检索率不等于答案拒答正确率。",
              "引用命中只验证证据位置，答案的语义正确性仍需人工核验。", "",
@@ -174,5 +172,5 @@ def run_retrieval_eval(
         for split, result in summary["splits"].items():
             lines.append(f"| {variant} | {split} | {result['questions']} | {result['answerable']} | "
                          f"{result[f'recall_at_{top_k}']} | {result['mrr']} | {result['hit_at_1']} |")
-    prefix.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    write_pair(prefix.with_suffix(".json"),report,"\n".join(lines))
     return report

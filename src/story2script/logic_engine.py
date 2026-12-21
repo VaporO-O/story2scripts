@@ -346,6 +346,7 @@ def reason_story(
     stop_after=None,
     stop_before=None,
     intervention=None,
+    replace_event_id=None,
 ):
     issues, steps, scanned = [], [], []
     entities = {e.id: e.kind for e in story.entities}
@@ -506,6 +507,10 @@ def reason_story(
         events = list(scene_logic.events)
         due = [c for c in changes if c.effective_scene_id == scene.id]
         if intervention and intervention.effective_scene_id == scene.id:
+            # Only the hypothetical branch may omit the original event. The source
+            # and the generated candidate are always checked against their full ledgers.
+            if replace_event_id:
+                events = [event for event in events if event.id != replace_event_id]
             events.append(event_for_change(intervention))
             due.append(intervention)
         matched = {}

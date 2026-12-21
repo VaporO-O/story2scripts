@@ -6,7 +6,7 @@ import json
 import re
 
 from ..continuity import check_continuity
-from ..converter import _split_scene_slices, _text_units
+from ..scene_splitting import _split_scene_slices, _text_units
 from ..parser import Chapter
 from ..screenplay import Dialogue, Screenplay
 from .models import (

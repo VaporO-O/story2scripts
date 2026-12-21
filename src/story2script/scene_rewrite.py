@@ -3,7 +3,8 @@ import re
 import time
 from typing import Literal
 
-from .converter import _normalize_screenplay_scene_data
+from .scene_normalization import _normalize_screenplay_scene_data
+from .draft_memory import scene_context
 from .llm_client import LLMClient, loads_json_object
 from .metrics import metrics
 from .prompt_catalog import SCENE_REWRITE_PROMPT
@@ -309,15 +310,9 @@ class AISceneRewriter:
         feedback: str = "",
     ) -> str:
         context = {
-            "screenplay": {
-                "title": screenplay.title,
-                "genre": screenplay.genre,
-                "adaptation_type": screenplay.adaptation_type,
-                "logline": screenplay.logline,
-                "global_state": screenplay.global_state.model_dump(mode="json"),
-                "plot_state": screenplay.plot_state.model_dump(mode="json") if screenplay.plot_state else None,
-                "characters": [character.model_dump(mode="json") for character in screenplay.characters],
-            },
+            "screenplay": scene_context(
+                screenplay, target_scene, "rewrite", f"{OPERATION_PROMPTS[operation]} {feedback}"
+            ),
             "target_scene": target_scene.model_dump(mode="json"),
             "operation": operation,
             "operation_goal": OPERATION_PROMPTS[operation],
@@ -325,7 +320,8 @@ class AISceneRewriter:
             "tone": tone,
             "dialogue_attribution": [
                 {"character": element.character, "text": element.text}
-                for element in target_scene.elements if element.type == "dialogue"
+                for element in target_scene.elements
+                if element.type == "dialogue"
             ],
         }
         return (

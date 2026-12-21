@@ -222,7 +222,20 @@ def supplement(helper, ref, history, names, entity, warnings):
     if len(ref.quote) > MAX_CLAUSE:
         warnings.add("过长的动作片段未发给模型，需人工核对。")
         return []
+    from .task_context import ContextManager, EvidenceItem
+
     history = list(history)
+    items = [
+        EvidenceItem(str(i), "recent" if i >= len(history) - 2 else "action", h.quote, i)
+        for i, h in enumerate(history)
+    ]
+    # Keep short windows verbatim. Repeated actions can mark distinct moments.
+    if sum(len(item.text.encode()) for item in items) > 2400:
+        selection = ContextManager("extract", ref.quote).select(
+            items, before=len(history), capacity=2400, limit=MAX_CONTEXT, chronological=True
+        )
+        # Resolve antecedent indices against exactly the list shown to the model.
+        history = [history[item.position] for item in selection.items]
     characters = {}
     for name, ids in names.items():
         if len(ids) == 1 and any(name in item.quote for item in [*history, ref]):

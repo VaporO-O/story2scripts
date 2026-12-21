@@ -232,5 +232,9 @@ def export_script(request: ExportRequest):
                 "X-Content-Type-Options": "nosniff",
             },
         )
+    except ModuleNotFoundError as exc:
+        if exc.name != "docx":
+            raise
+        raise HTTPException(503, 'Word 导出需要安装扩展，请运行 pip install -e ".[word]"。') from exc
     except (ValueError, YAMLError) as exc:
         raise _error(exc) from exc

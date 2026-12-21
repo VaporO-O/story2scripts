@@ -195,9 +195,13 @@ async def test_convert_novel_failure_raises():
 
 
 @pytest.mark.anyio
-async def test_convert_novel_rejects_unknown_adaptation_type():
-    with pytest.raises(ValueError, match="不支持的改编类型"):
-        await convert_novel(novel_text=NOVEL, adaptation_type="漫画")
+async def test_convert_novel_accepts_custom_adaptation_type():
+    result = await convert_novel(novel_text=NOVEL, adaptation_type="漫画", creative_goal="少旁白")
+    assert result["adaptation_type"] == "漫画"
+    saved = workspace.get_screenplay(result["screenplay_id"]).screenplay
+    assert saved.creative_brief.instructions == "少旁白"
+    with pytest.raises(ValueError):
+        await convert_novel(novel_text=NOVEL, adaptation_type=" ")
 
 
 @pytest.mark.anyio

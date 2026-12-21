@@ -49,7 +49,6 @@ from .scene_review import (
 from .scene_rewrite import OPERATION_MESSAGES
 from .scene_rewrite import rewrite_scene as perform_scene_rewrite
 from .screenplay import (
-    SUPPORTED_ADAPTATION_TYPES,
     Screenplay,
     screenplay_json_schema,
 )
@@ -295,22 +294,22 @@ async def convert_novel(
     adaptation_type: str = "影视剧",
     mode: str = "demo",
     enable_review: bool = False,
+    creative_goal: str = "",
     ctx: Context | None = None,
 ) -> dict:
     """把小说转换为结构化剧本，返回 screenplay_id 与摘要（不含全文，全文用 get_screenplay_yaml 取）。
 
     mode：demo 本地规则（秒级）/ ai 调用大模型（需配置 AI_API_KEY 等，分钟级，带进度）。
+    adaptation_type 可填预设或自定义形式名。creative_goal 是可选创作目标，AI 据此规划全剧写法。
     enable_review 会在转换后自动机审并修正不达标场景。
     """
     text = _resolve_novel_text(novel_id, novel_text)
-    if adaptation_type not in SUPPORTED_ADAPTATION_TYPES:
-        supported = "、".join(SUPPORTED_ADAPTATION_TYPES)
-        raise ValueError(f"不支持的改编类型：{adaptation_type}。可选：{supported}")
     request = ConvertRequest(
         novel_text=text,
         title=title,
         genre=genre,
-        adaptation_type=adaptation_type,  # type: ignore[arg-type]
+        adaptation_type=adaptation_type,
+        creative_goal=creative_goal,
         mode=mode,
         enable_review=enable_review,
     )

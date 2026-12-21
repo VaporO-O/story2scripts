@@ -2,17 +2,20 @@ import json
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from contextvars import copy_context
 from typing import Literal, Protocol
 
 from pydantic import BaseModel
 
+from .draft_memory import draft_scope, scene_context
 from .llm_client import LLMClient, _default_env_path, _load_env_file, loads_json_object
 from .metrics import metrics
 from .runtime_budget import token_budget_active
 from .prompt_catalog import SCENE_REVIEW_PROMPT
 from .scene_rewrite import OPERATION_PROMPTS, rewrite_scene
 from .screenplay import Dialogue, Scene, Screenplay
+from .creative_templates import brief_prompt
 from .security import DATA_FENCE_NOTICE
 
 REVIEW_CRITERIA = (
@@ -228,16 +231,7 @@ class AISceneReviewer:
 
     def _build_prompt(self, screenplay: Screenplay, scene: Scene, threshold: float) -> str:
         context = {
-            "screenplay": {
-                "title": screenplay.title,
-                "genre": screenplay.genre,
-                "adaptation_type": screenplay.adaptation_type,
-                "logline": screenplay.logline,
-                "characters": [
-                    {"id": character.id, "name": character.name}
-                    for character in screenplay.characters
-                ],
-            },
+            "screenplay": scene_context(screenplay, scene, "review"),
             "scene": scene.model_dump(mode="json"),
             "criteria": CRITERIA_LABELS,
             "threshold": threshold,
@@ -256,6 +250,7 @@ class AISceneReviewer:
             f"verdict 规则：四项平均分低于 {threshold} 判 fail，否则 pass。\n"
             "suggested_operation 必须从 allowed_operations 中选择最能修复主要问题的一项。\n"
             f"{DATA_FENCE_NOTICE}\n"
+            f"{brief_prompt(screenplay.creative_brief)}"
             f"上下文 JSON：{json.dumps(context, ensure_ascii=False)}"
         )
 
@@ -311,7 +306,10 @@ def review_screenplay(
     # With a token cap the next scene needs the previous request's actual usage.
     if reviewer.mode == "ai" and len(scenes) > 1 and not token_budget_active():
         max_workers = getattr(getattr(reviewer, "llm_client", None), "max_concurrency", 4)
-        with ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(scenes)))) as executor:
+        with (
+            draft_scope(screenplay, reuse=True),
+            ThreadPoolExecutor(max_workers=max(1, min(max_workers, len(scenes)))) as executor,
+        ):
             futures = [
                 executor.submit(copy_context().run, reviewer.review_scene, screenplay, scene, threshold)
                 for scene in scenes
@@ -321,10 +319,11 @@ def review_screenplay(
                 result.round = round_no
                 results[scene.id] = result
     else:
-        for scene in scenes:
-            result = reviewer.review_scene(screenplay, scene, threshold)
-            result.round = round_no
-            results[scene.id] = result
+        with draft_scope(screenplay, reuse=True) if reviewer.mode == "ai" else nullcontext():
+            for scene in scenes:
+                result = reviewer.review_scene(screenplay, scene, threshold)
+                result.round = round_no
+                results[scene.id] = result
     return results
 
 

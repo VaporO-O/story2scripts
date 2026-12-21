@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 
 from .job_store import resolve_db_path
 
@@ -11,7 +11,7 @@ from .job_store import resolve_db_path
 def plot_connection(db_path=None):
     path = resolve_db_path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(path, timeout=30) as connection:
+    with closing(sqlite3.connect(path, timeout=30)) as connection, connection:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("""CREATE TABLE IF NOT EXISTS plot_records (
             kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,

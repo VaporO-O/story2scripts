@@ -28,6 +28,14 @@ class BudgetLimits(BaseModel):
             raise ValueError("设置金额上限需要提供每百万 token 的预算单价")
         return self
 
+    def remaining_seconds(self, elapsed: float) -> float | None:
+        if self.timeout_seconds is None:
+            return None
+        return max(0.0, self.timeout_seconds - elapsed)
+
+    def calls_exhausted(self, calls: int) -> bool:
+        return self.max_calls is not None and calls >= self.max_calls
+
     @property
     def token_limit(self) -> int | None:
         if self.max_cost is None:
@@ -81,13 +89,13 @@ class RunBudget:
         if usage.stopped_by:
             self.stop(usage.stopped_by)
         elapsed = time.monotonic() - self.started
-        timeout = usage.limits.timeout_seconds
-        if timeout is not None and elapsed >= timeout:
+        remaining = usage.limits.remaining_seconds(elapsed)
+        if remaining == 0:
             self.stop("timeout_seconds")
         cap = usage.limits.token_limit
         if cap is not None and usage.input_tokens + usage.output_tokens > cap:
             self.stop(self.token_reason())
-        return None if timeout is None else timeout - elapsed
+        return remaining
 
     def token_reason(self):
         limits = self.usage.limits
@@ -97,7 +105,7 @@ class RunBudget:
         with self.lock:
             remaining_time = self.check()
             u = self.usage
-            if u.limits.max_calls is not None and u.calls >= u.limits.max_calls:
+            if u.limits.calls_exhausted(u.calls):
                 self.stop("max_calls")
             cap = u.limits.token_limit
             reserve = estimate

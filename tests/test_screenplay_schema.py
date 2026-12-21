@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from story2script.main import app
-from story2script.screenplay import Screenplay
+from story2script.screenplay import PRESET_ADAPTATION_TYPES, Screenplay
 
 
 client = TestClient(app)
@@ -195,13 +195,9 @@ def test_screenplay_schema_endpoint() -> None:
     assert response.status_code == 200
     assert response.json()["title"] == "Story2Script Screenplay"
     assert "scenes" in response.json()["properties"]
-    assert response.json()["properties"]["adaptation_type"]["enum"] == [
-        "短剧",
-        "影视剧",
-        "舞台剧",
-        "广播剧",
-        "分镜脚本",
-    ]
+    form = response.json()["properties"]["adaptation_type"]
+    assert "enum" not in form and form["maxLength"] == 80
+    assert form["examples"] == list(PRESET_ADAPTATION_TYPES)
     assert "global_state" in response.json()["required"]
     assert "timeline" in response.json()["properties"]["global_state"]["required"]
     scene_schema = response.json()["properties"]["scenes"]["items"]

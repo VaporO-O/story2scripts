@@ -5,7 +5,8 @@
 .story2script
 .pytest_cache
 .ruff_cache
-.venv
+.venv*
+.pytest-tmp
 __pycache__
 *.py[cod]
 *.egg-info

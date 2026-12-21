@@ -12,6 +12,8 @@ from typing import Callable
 
 from ..rag import StoryKnowledgeBase
 from ..scene_review import ReviewReport, review_scenes_report
+from ..draft_memory import record_edit
+from ..task_context import ContextManager, EvidenceItem
 from ..scene_rewrite import OPERATION_MESSAGES
 from ..scene_rewrite import rewrite_scene as perform_scene_rewrite
 from ..screenplay import Screenplay
@@ -157,6 +159,7 @@ def _tool_rewrite(
             return {"error": "候选未满足指定字段或破坏已完成目标，已保留原稿。"}
     ctx.report = invalidate_changed(ctx.screenplay, updated, ctx.report)
     ctx.screenplay = updated
+    record_edit(updated)
     return {
         "scene_id": scene_id,
         "operation": operation,
@@ -188,6 +191,14 @@ def _tool_search_story(
         return {"error": "知识库章节与剧本不匹配，已拒绝前文检索。"}
     cutoff = titles.index(scene.source_chapter) + 1
     hits = ctx.knowledge.search(query, top_k=top_k, before_chapter=cutoff)
+    task = "causal" if any(w in query for w in ("原因", "为什么", "因果", "前提")) else "rewrite"
+    choices = [
+        EvidenceItem(str(i), "source", h["snippet"], h["chapter_index"]) for i, h in enumerate(hits)
+    ]
+    selected = ContextManager(task, query + " " + scene.goal).select(
+        choices, before=cutoff, capacity=3200, limit=len(hits)
+    )
+    hits = [hits[int(item.key)] for item in selected.items]
     return {
         "retriever": ctx.knowledge.retriever_kind,
         "scene_id": scene_id,

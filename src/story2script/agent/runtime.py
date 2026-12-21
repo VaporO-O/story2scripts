@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from ..draft_memory import draft_scope
 from ..parser import parse_chapters
 from ..metrics import metrics
 from ..plot_extraction import extract_plot_events
@@ -174,7 +175,8 @@ def run_task(
     )
     team = route.selected == "team"
     runner = None
-    with meter.activate(), extraction_scope(plot_mode, client):
+    with meter.activate(), extraction_scope(plot_mode, client), draft_scope(screenplay) as memory:
+        original_version = memory.version
         try:
             meter.check()
             if (
@@ -255,6 +257,15 @@ def run_task(
                 extra={"route": route.selected, "calls": meter.usage.calls},
             )
     result = outcome.result
+    if (
+        route.selected != "inspect"
+        and result.status == "completed"
+        and result.verification
+        and result.verification.passed
+    ):
+        memory.update(outcome.screenplay)
+        if memory.version != original_version:
+            result.memory_update = memory.receipt()
     result.usage = meter.report()
     result.routing = route
     if session_store is not None:
